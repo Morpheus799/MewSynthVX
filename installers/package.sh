@@ -15,6 +15,8 @@ elif [[ ${CARGO_BUILD_TARGET:-} == x86_64-apple-darwin ]]; then
     arch=x86_64
 fi
 if [[ $os == Darwin ]]; then
+    # Bundle and package versions are numeric. Keep the release name in the app.
+    bundle_version=${version%-mew}
     lipo "$build/rynthvx" -verify_arch "$arch"
     lipo "$build/std-resources/r1/libr1_llsm2.dylib" -verify_arch "$arch"
     app="$stage/standalone/Applications/MewSynthVX.app/Contents"
@@ -28,8 +30,9 @@ if [[ $os == Darwin ]]; then
 <key>CFBundleIdentifier</key><string>io.github.morpheus799.mewsynthvx.$2</string>
 <key>CFBundleName</key><string>$3</string>
 <key>CFBundleExecutable</key><string>$3</string>
-<key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>$version</string>
+<key>CFBundleShortVersionString</key><string>$bundle_version</string>
+<key>CFBundleVersion</key><string>$bundle_version</string>
+<key>CFBundleGetInfoString</key><string>$3 $version</string>
 <key>CFBundlePackageType</key><string>$4</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleIconFile</key><string>MewSynthVX.icns</string>
@@ -85,7 +88,7 @@ done
 if [[ $os == Darwin ]]; then
     for component in standalone vst3; do
         pkgbuild --root "$stage/$component" --identifier "io.github.morpheus799.mewsynthvx.$component" \
-            --version "$version" --install-location / "$stage/$component.pkg"
+            --version "$bundle_version" --install-location / "$stage/$component.pkg"
     done
     productbuild --distribution installers/distribution.xml --package-path "$stage" "dist/MewSynthVX-macos-$arch.pkg"
     installer -showChoiceChangesXML -pkg "dist/MewSynthVX-macos-$arch.pkg" -target CurrentUserHomeDirectory

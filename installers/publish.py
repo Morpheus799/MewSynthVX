@@ -53,7 +53,7 @@ def source():
 
 def main():
     sha, tag = source()
-    require(re.fullmatch(r"v\d+\.\d+\.\d+", tag), "Expected vMAJOR.MINOR.PATCH")
+    require(re.fullmatch(r"v\d+\.\d+\.\d+(?:-mew)?", tag), "Expected vMAJOR.MINOR.PATCH[-mew]")
     version = tag[1:]
     for manifest in [Path("Cargo.toml"), *Path("crates").glob("rynthv*/Cargo.toml")]:
         package = tomllib.loads(manifest.read_text())["package"]
@@ -86,14 +86,19 @@ def main():
         require(draft["draft"] and draft["target_commitish"] == sha,
                 "Release already public or points at another commit")
     else:
-        notes = api("releases/generate-notes", "POST", tag_name=tag, target_commitish=sha)
+        notes_file = Path("installers", "notes", f"{tag}.md")
         intro = ("On Windows, extract the portable ZIP to use the editor without file associations. "
                  "Choose the EXE installer to register the editor for .rvp files or install VST3 and ARA. "
                  "Close your DAW before updating plug-ins. "
                  "Windows and macOS installers are unsigned. On Linux run "
                  "`bash MewSynthVX-linux-x86_64.run`.\n\n")
+        if notes_file.is_file():
+            body = notes_file.read_text(encoding="utf-8")
+        else:
+            notes = api("releases/generate-notes", "POST", tag_name=tag, target_commitish=sha)
+            body = intro + notes["body"]
         draft = api("releases", "POST", tag_name=tag, target_commitish=sha,
-                    name=title, draft=True, body=intro + notes["body"])
+                    name=title, draft=True, body=body)
 
     uploaded = {a["name"]: a["digest"] for a in draft["assets"]}
     for path in paths:

@@ -130,7 +130,8 @@ pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
     let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
     if release.draft
         || release.prerelease
-        || !version.pre.is_empty()
+        // "-mew" identifies this fork's stable builds. GitHub marks previews separately.
+        || (!version.pre.is_empty() && version.pre.as_str() != "mew")
         || version < current
     {
         return Ok(None);
