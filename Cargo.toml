@@ -1,6 +1,6 @@
 [package]
 name = "rynthvx"
-version = "1.5.0"
+version = "1.5.0-mew"
 repository = "https://github.com/Morpheus799/MewSynthVX"
 edition = "2024"
 rust-version = "1.99"
