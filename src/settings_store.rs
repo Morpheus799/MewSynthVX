@@ -12,8 +12,13 @@ pub use recovery::recover_fields;
 pub fn path(name: &str) -> Result<PathBuf, String> {
     let directory = crate::platform::settings_directory()?;
     let path = directory.join(name);
-    if !path.exists() {
-        let previous = crate::platform::config_directory()?.join(name);
+    if !path.exists() && name != "updates.json" {
+        let previous = crate::platform::previous_settings_directory()?.join(name);
+        let previous = if previous.try_exists().map_err(|error| error.to_string())? {
+            previous
+        } else {
+            crate::platform::config_directory()?.join(name)
+        };
         match fs::read(&previous) {
             Ok(bytes) => {
                 fs::create_dir_all(&directory).map_err(|error| error.to_string())?;

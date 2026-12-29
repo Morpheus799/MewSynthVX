@@ -112,7 +112,7 @@ pub fn clear_generation() -> u64 {
 }
 
 pub fn default_root() -> Option<PathBuf> {
-    crate::platform::config_directory()
+    crate::platform::settings_directory()
         .ok()
         .map(|dir| dir.join("cache"))
 }

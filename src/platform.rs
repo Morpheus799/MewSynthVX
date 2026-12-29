@@ -51,9 +51,14 @@ pub fn config_directory() -> Result<PathBuf, String> {
     config_root().map(|root| root.join("RynthV"))
 }
 
-/// Fork-specific settings; installed libraries and caches keep their existing data paths.
-pub fn settings_directory() -> Result<PathBuf, String> {
+/// Prefer the previous editor's preferences when initializing a fresh profile.
+pub(crate) fn previous_settings_directory() -> Result<PathBuf, String> {
     config_root().map(|root| root.join("RynthVX"))
+}
+
+/// MewSynthVX settings and render cache. The installed library remains shared.
+pub fn settings_directory() -> Result<PathBuf, String> {
+    config_root().map(|root| root.join("MewSynthVX"))
 }
 
 #[cfg(windows)]
@@ -100,7 +105,7 @@ pub(crate) fn resource_directories() -> Vec<PathBuf> {
     #[cfg(windows)]
     for variable in ["APPDATA", "PROGRAMDATA"] {
         if let Some(path) = std::env::var_os(variable).filter(|value| !value.is_empty()) {
-            roots.push(PathBuf::from(path).join("RynthVX"));
+            roots.push(PathBuf::from(path).join("MewSynthVX"));
         }
     }
     roots
