@@ -37,10 +37,11 @@ pub(super) fn condition(
     group: usize,
     width: usize,
     scale: f32,
+    axes: usize,
     legacy_numeric:bool,
 ) -> Result<Sequence> {
     let channels = width
-        .checked_mul(3)
+        .checked_mul(axes)
         .and_then(|value| value.checked_add(context.channels))
         .and_then(|value| value.checked_add(group))
         .ok_or_else(|| VoiceError::new("SV1 pitch condition width overflows"))?;
@@ -59,9 +60,9 @@ pub(super) fn condition(
             for (sum, value) in position_sum.iter_mut().zip(positions[source]) {
                 *sum += value;
             }
-            row[context.channels + 3 * width + offset] = noise[source];
+            row[context.channels + axes * width + offset] = noise[source];
         }
-        for (position_index, sum) in position_sum.into_iter().enumerate() {
+        for (position_index, sum) in position_sum.into_iter().take(axes).enumerate() {
             let angle = if legacy_numeric {(sum / group as f32)*scale}else{sum * scale / group as f32};
             let start = context.channels + position_index * width;
             for (index, frequency) in frequencies.iter().enumerate() {
