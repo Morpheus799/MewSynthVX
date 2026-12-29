@@ -411,16 +411,7 @@ impl App {
         ui::piano::cancel_audition(self);
         self.midi_import = None;
         match storage::load_with_meta(&path) {
-            Ok(mut loaded) => {
-                if loaded.format == storage::ProjectFormat::Svp
-                    && loaded.source_version <= storage::SV1_VERSION_MAX
-                    && !crate::storage::sv1_migration::has_remembered_decision(&loaded.project)
-                {
-                    loaded.project.extra.insert(
-                        "rynthvSv1MigrationPending".into(),
-                        loaded.source_version.into(),
-                    );
-                }
+            Ok(loaded) => {
                 if self.needs_old_version_prompt(&loaded) {
                     self.version_prompt = Some(VersionPrompt { path, loaded });
                 } else {
