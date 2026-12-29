@@ -26,6 +26,11 @@ pub(crate) fn is_g5d(tree: &PreparedTree) -> bool {
 impl<'a> Sv1G5dDurationStage<'a> {
     pub(crate) fn prepare(tree: &'a PreparedTree) -> Result<Self> {
         g5::duration::validate(tree).map_err(|error| VoiceError::new(error.to_string()))?;
+        let root = tree.node(tree.root_index())?;
+        let formatter = tree.node(root.children[0])?;
+        if !crate::synthesis::voice::embedded::matches_tag(formatter.type_id, "_durfv1") {
+            return Err(VoiceError::new("SV1 duration formatter is not _durfv1"));
+        }
         Ok(Self { tree })
     }
 
