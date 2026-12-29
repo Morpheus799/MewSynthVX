@@ -3,7 +3,7 @@ mod correction;
 pub(super) mod g1;
 pub(super) mod g2;
 pub(super) mod g3;
-pub(super) mod g5;
+pub(crate) mod g5;
 mod legacy;
 mod model;
 mod network;
