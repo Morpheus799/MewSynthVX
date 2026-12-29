@@ -62,10 +62,27 @@ jobs:
           if ($LASTEXITCODE) { throw "Installer compilation failed" }
       - if: runner.os != 'Windows'
         run: bash installers/package.sh
-      - uses: actions/upload-artifact@v4
+      - name: Upload packages
+        id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.os }}
           path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+      - name: Wait for the artifact service to recover
+        if: steps.upload.outcome == 'failure'
+        shell: pwsh
+        run: Start-Sleep -Seconds 60
+      - name: Retry upload without rebuilding
+        if: steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: dist/*
+          compression-level: 0
+          overwrite: true
           if-no-files-found: error
 
   publish:
