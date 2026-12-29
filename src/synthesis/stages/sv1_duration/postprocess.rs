@@ -121,7 +121,7 @@ fn assign_phone_frames(phones: &mut [PhoneDuration], step: f64) -> Result<()> {
 }
 
 /// Splits a host duration record's derived `target` across itself and its linked sustains.
-fn partition_linked_durations(target: f64, total_seconds: f64, linked: &[f64]) -> (f64, Vec<f64>) {
+pub(super) fn partition_linked_durations(target: f64, total_seconds: f64, linked: &[f64]) -> (f64, Vec<f64>) {
     if linked.is_empty() {
         return (target, Vec::new());
     }
@@ -138,7 +138,7 @@ fn partition_linked_durations(target: f64, total_seconds: f64, linked: &[f64]) -
     (0.0, vec![0.0; linked.len()])
 }
 
-fn borrow_onset(seconds: f64, phones: &[f64], classes: &[Option<&str>], carry: &mut f64) -> f64 {
+pub(super) fn borrow_onset(seconds: f64, phones: &[f64], classes: &[Option<&str>], carry: &mut f64) -> f64 {
 
     let mut target = seconds;
     if *carry > 0.0 {
@@ -158,7 +158,7 @@ fn borrow_onset(seconds: f64, phones: &[f64], classes: &[Option<&str>], carry: &
     target
 }
 
-fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target: f64) -> Result<()> {
+pub(super) fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target: f64) -> Result<()> {
     let sustained =
         |class: Option<&str>| matches!(class, Some("vowel" | "diphthong" | "coda" | "silence"));
     let (mut sustained_sum, mut other_sum) = (0.0, 0.0);

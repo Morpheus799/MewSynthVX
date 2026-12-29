@@ -1,5 +1,7 @@
 //! SV1 AI duration models whose root is a G5d duration graph (`_pdcnv0/1/2`).
 
+use std::collections::VecDeque;
+
 use crate::synthesis::{
     r2_std::automatic_f0::g5,
     stages::{
@@ -36,6 +38,7 @@ impl<'a> Sv1G5dDurationStage<'a> {
                 note_of_record.push(None);
                 continue;
             }
+            let (_, seconds) = super::frontend::timing(record)?;
             let index = notes.len();
             note_of_record.push(Some(index));
             notes.push(FrontendNote {
@@ -45,7 +48,7 @@ impl<'a> Sv1G5dDurationStage<'a> {
                 phones: record.phones.iter().map(|phone| phone.token.clone()).collect(),
                 pitch: record.note.pitch + record.pitch_offset,
                 pitch_offset: record.pitch_offset,
-                duration_seconds: record.note.duration_seconds,
+                duration_seconds: seconds,
                 frame_seconds: record.note.hop_samples / f64::from(record.note.sample_rate),
                 kind: 0,
                 flag: false,
@@ -78,21 +81,52 @@ impl<'a> Sv1G5dDurationStage<'a> {
         let mut durations = Vec::with_capacity(values.len());
         let mut features = Vec::with_capacity(values.len());
         let mut record_seconds = Vec::with_capacity(records.len());
+        let mut pending_linked: VecDeque<f64> = VecDeque::new();
+        let mut carry = 0.0_f64;
         let mut cursor = 0_usize;
         for (record_index, record) in records.iter().enumerate() {
+            let (_, seconds) = super::frontend::timing(record)?;
             if note_of_record.get(record_index).copied().flatten().is_none() {
-                record_seconds.push(record.note.duration_seconds);
+                let share = pending_linked
+                    .pop_front()
+                    .unwrap_or_else(|| super::postprocess::borrow_onset(seconds, &[], &[], &mut carry));
+                record_seconds.push(share);
                 continue;
             }
-            let mut total = 0.0_f64;
-            for phone_index in 0..record.phones.len() {
-                let seconds = *values.get(cursor).ok_or_else(|| {
+            pending_linked.clear();
+            let count = record.phones.len();
+            let mut seconds_by_phone = Vec::with_capacity(count);
+            for _ in 0..count {
+                let value = *values.get(cursor).ok_or_else(|| {
                     VoiceError::new("SV1 duration prediction is shorter than the phone timeline")
                 })?;
+                seconds_by_phone.push(value);
+                cursor += 1;
+            }
+            let classes = record
+                .phones
+                .iter()
+                .map(|phone| {
+                    self.tree
+                        .resolve_phone_alphabet(&phone.language, &phone.token, phone.xsampa)
+                        .map(|phone| phone.source_class)
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let target =
+                super::postprocess::borrow_onset(seconds, &seconds_by_phone, &classes, &mut carry);
+            let (host_share, linked_shares) = super::postprocess::partition_linked_durations(
+                target,
+                seconds,
+                &record.linked_durations_seconds,
+            );
+            record_seconds.push(host_share);
+            pending_linked.extend(linked_shares);
+            super::postprocess::redistribute(&mut seconds_by_phone, &classes, target)?;
+            for (phone_index, value) in seconds_by_phone.into_iter().enumerate() {
                 durations.push(PhoneDuration {
                     record_index,
                     phone_index,
-                    duration_seconds: seconds,
+                    duration_seconds: value,
                     frames: 0,
                 });
                 features.push(PhoneFeatures {
@@ -101,14 +135,11 @@ impl<'a> Sv1G5dDurationStage<'a> {
                     left_index: 0,
                     right_index: 0,
                     pitch: record.note.pitch + record.pitch_offset,
-                    duration: seconds as f32,
+                    duration: value as f32,
                     record_index,
                     used_silence_fallback: false,
                 });
-                total += seconds;
-                cursor += 1;
             }
-            record_seconds.push(total);
         }
         if cursor != values.len() {
             return Err(VoiceError::new("SV1 duration prediction has surplus values"));
