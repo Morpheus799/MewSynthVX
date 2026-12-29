@@ -43,6 +43,12 @@ impl App {
         };
         let Some(path) = target else { return false };
 
+        if self.migration_source.as_deref().is_some_and(|source| {
+            crate::synthesis::settings::SynthesisSettings::canonical_same(source, &path)
+        }) {
+            self.error = Some(t("Choose a different file to keep the original SV1 project.").into());
+            return false;
+        }
         match storage::save(&path, &project) {
             Ok(()) => {
                 let omits_tracks = ProjectFormat::from_path(&path)
@@ -50,6 +56,7 @@ impl App {
                 self.preferences.remember_project(&path);
                 if !omits_tracks {
                     self.editor.mark_saved();
+                    self.migration_source = None;
                     self.path = Some(path);
                 }
                 self.status = t("Project saved").into();
@@ -63,13 +70,19 @@ impl App {
     }
 
     fn pick_project_save_path(&self, formats: &[ProjectFormat]) -> Option<PathBuf> {
-        let name = self.path.as_deref().and_then(Path::file_stem).and_then(|name| name.to_str())
+        let source = self.path.as_deref().or(self.migration_source.as_deref());
+        let stem = source.and_then(Path::file_stem).and_then(|name| name.to_str())
             .unwrap_or(t("untitled"));
+        let name = if self.migration_source.is_some() {
+            format!("{stem} - MewSynthVX")
+        } else {
+            stem.to_owned()
+        };
         let mut dialog = rfd::FileDialog::new().set_title(t("Save Project"));
         for format in formats {
             dialog = dialog.add_filter(format.label(), &[format.extension()]);
         }
-        if let Some(parent) = self.path.as_deref().and_then(Path::parent) {
+        if let Some(parent) = source.and_then(Path::parent) {
             dialog = dialog.set_directory(parent);
         }
         let mut path = dialog.set_file_name(name).save_file()?;

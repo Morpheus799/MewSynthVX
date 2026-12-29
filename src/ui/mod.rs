@@ -57,6 +57,7 @@ pub mod settings;
 pub mod library_install;
 pub mod missing_voices;
 pub mod sv1_migration;
+pub mod version_prompt;
 pub mod state;
 pub mod synthesis;
 pub(crate) mod contextual_tooltips;

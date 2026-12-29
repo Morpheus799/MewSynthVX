@@ -23,8 +23,6 @@ enum Phase {
     Sv1Migration {
         imported: Imported,
         saved_path: Option<PathBuf>,
-        options: Sv1MigrationOptions,
-        remember: bool,
     },
     /// Waiting for the voice catalog scan before checking for missing voices.
     VoiceScan {
@@ -281,15 +279,14 @@ impl App {
             Phase::Sv1Migration {
                 mut imported,
                 saved_path,
-                mut options,
-                mut remember,
-            } => match ui::sv1_migration::dialog(ctx, &mut options, &mut remember) {
-                Some(ui::sv1_migration::ConversionAction::ApplyChanges) => {
+            } => match ui::sv1_migration::dialog(ctx) {
+                Some(true) => {
                     let source_version = imported.svp_source_version.unwrap_or(179);
-                    apply_sv1_migration(&mut imported.project, source_version, options);
-                    if remember {
-                        rynthvx::storage::sv1_migration::remember_decision(&mut imported.project, true);
-                    }
+                    apply_sv1_migration(
+                        &mut imported.project,
+                        source_version,
+                        Sv1MigrationOptions::default(),
+                    );
                     self.advance_project_import(
                         import.source,
                         import.mode,
@@ -300,21 +297,7 @@ impl App {
                         Step::Voices,
                     );
                 }
-                Some(ui::sv1_migration::ConversionAction::ImportWithoutChanges) => {
-                    if remember {
-                        rynthvx::storage::sv1_migration::remember_decision(&mut imported.project, false);
-                    }
-                    self.advance_project_import(
-                        import.source,
-                        import.mode,
-                        import.mark_imported_on_open,
-                        remember,
-                        imported,
-                        saved_path,
-                        Step::Voices,
-                    );
-                }
-                Some(ui::sv1_migration::ConversionAction::Cancel) => {
+                Some(false) => {
                     self.status.clear();
                 }
                 None => {
@@ -322,8 +305,6 @@ impl App {
                         phase: Phase::Sv1Migration {
                             imported,
                             saved_path,
-                            options,
-                            remember,
                         },
                         ..import
                     });
@@ -458,25 +439,16 @@ impl App {
         source: PathBuf,
         mode: MidiImportMode,
         mark_imported_on_open: bool,
-        mut modified_on_open: bool,
+        modified_on_open: bool,
         mut imported: Imported,
         saved_path: Option<PathBuf>,
         from: Step,
     ) {
-        use rynthvx::storage::sv1_migration::Sv1ProjectHandling;
         let needs_migration = from <= Step::Sv1 && imported.needs_sv1_migration();
-        let handling = self.preferences.editor.sv1_project_handling;
-        if needs_migration && handling == Sv1ProjectHandling::AlwaysMigrate {
-            let source_version = imported.svp_source_version.unwrap_or(179);
-            apply_sv1_migration(&mut imported.project, source_version, Sv1MigrationOptions::default());
-            modified_on_open = true;
-        }
-        let phase = if needs_migration && handling == Sv1ProjectHandling::AlwaysAsk {
+        let phase = if needs_migration {
             Phase::Sv1Migration {
                 imported,
                 saved_path,
-                options: Sv1MigrationOptions::default(),
-                remember: false,
             }
         } else if from <= Step::Voices && self.synthesis.library.is_scanning() {
             Phase::VoiceScan {
@@ -562,13 +534,15 @@ impl App {
                 self.synthesis.reset_project();
                 self.rocoflex.clear();
                 self.language_detection = Default::default();
+                self.migration_source = (saved_path.is_none() && converted.needs_sv1_migration())
+                    .then(|| source.clone());
                 self.editor = Editor::new(converted.project);
                 self.restore_transport_choices();
                 if saved_path.is_none() && (mark_imported_on_open || modified_on_open) {
                     self.editor.mark_imported();
                 }
                 self.preferences.remember_project(&source);
-                self.path = saved_path.or_else(|| Some(source.clone()));
+                self.path = saved_path.or_else(|| self.migration_source.is_none().then(|| source.clone()));
                 self.gesture = None;
                 self.group_gesture = None;
                 self.audio_drag = None;

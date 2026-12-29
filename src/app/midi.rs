@@ -200,6 +200,7 @@ impl App {
                 self.editor = editor;
                 self.restore_transport_choices();
                 self.preferences.remember_project(&import.path);
+                self.migration_source = None;
                 self.path = Some(import.path.clone());
                 self.audio_import = None;
                 self.gesture = None;

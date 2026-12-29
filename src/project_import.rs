@@ -46,7 +46,6 @@ impl Imported {
     pub fn needs_sv1_migration(&self) -> bool {
         self.svp_source_version
             .is_some_and(|version| version <= crate::storage::SV1_VERSION_MAX)
-            && !crate::storage::sv1_migration::has_remembered_decision(&self.project)
     }
 }
 

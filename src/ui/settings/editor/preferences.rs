@@ -50,7 +50,6 @@ pub enum ImportCleanupHandling {
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct EditorPreferences {
-    pub sv1_project_handling: rynthvx::storage::sv1_migration::Sv1ProjectHandling,
     pub import_overlap_handling: ImportCleanupHandling,
     pub musicxml_import_expression: bool,
     pub snap_playhead: bool,
@@ -79,11 +78,11 @@ pub struct EditorPreferences {
     pub simplify_freehand_curves: bool,
     pub snap_points_to_zero: bool,
     pub automatic_language_detection: bool,
+    pub skip_old_version_prompt: bool,
 }
 impl Default for EditorPreferences {
     fn default() -> Self {
         Self {
-            sv1_project_handling: Default::default(),
             import_overlap_handling: Default::default(),
             musicxml_import_expression: true,
             snap_playhead: true,
@@ -112,6 +111,7 @@ impl Default for EditorPreferences {
             simplify_freehand_curves: true,
             snap_points_to_zero: false,
             automatic_language_detection: false,
+            skip_old_version_prompt: false,
         }
     }
 }

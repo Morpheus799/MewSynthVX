@@ -185,6 +185,7 @@ impl App {
         if let Ok(mut saved) = self.host.saved_state.write() {
             saved.project_path = None;
         }
+        self.migration_source = None;
         self.path = None;
         self.host.update_project_cache(&project);
         self.host.push_command(HostCommand::SaveModeChanged {
@@ -239,6 +240,7 @@ impl App {
                     saved.project_path = Some(target.to_string_lossy().into_owned());
                     saved.project_content = None;
                 }
+                self.migration_source = None;
                 self.path = Some(target.clone());
                 self.preferences.remember_project(&target);
                 self.editor.mark_saved();
@@ -397,6 +399,7 @@ impl App {
                     if let Ok(mut saved) = self.host.saved_state.write() {
                         saved.project_path = None;
                     }
+                    self.migration_source = None;
                     self.path = None;
                     self.host.push_command(HostCommand::MarkStateDirty);
                 }
@@ -551,6 +554,7 @@ impl App {
         {
             self.preferences.remember_project(p);
         }
+        self.migration_source = None;
         self.path = path;
         self.gesture = None;
         self.piano_anchor = ui::piano::AnchorSelection::default();

@@ -25,7 +25,6 @@ impl LoadedProject {
     pub fn needs_sv1_migration(&self) -> bool {
         self.format == ProjectFormat::Svp
             && self.source_version <= SV1_VERSION_MAX
-            && !sv1_migration::has_remembered_decision(&self.project)
     }
 }
 

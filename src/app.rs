@@ -68,6 +68,8 @@ pub struct App {
     pub control_presets:ui::presets::State,
     pub scripts:ui::scripts::State,
     pub path: Option<PathBuf>,
+    // A converted SV1 project has no save path until a copy is written.
+    migration_source: Option<PathBuf>,
     pub error: Option<String>,
     pub settings: bool,
     pub appearance: ui::settings::Appearance,
@@ -105,6 +107,7 @@ pub struct App {
     pub extract_notes: Option<instrumental::ExtractNotesState>,
     pub midi_import: Option<MidiImport>,
     project_import: Option<project_import::Import>,
+    version_prompt: Option<VersionPrompt>,
     vocal_export: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     dropped_project: Option<PathBuf>,
     pub rename: Option<ui::rename::Rename>,
@@ -135,6 +138,11 @@ pub struct App {
     pub ara_bridge_dialog: bool,
     last_synced_plugin_revision: Option<u64>,
 }
+struct VersionPrompt {
+    path: PathBuf,
+    loaded: storage::LoadedProject,
+}
+
 impl App {
     pub(crate) fn egui_context(&self) -> &Context {
         &self.context
@@ -278,6 +286,7 @@ impl App {
             control_presets:Default::default(),
             scripts:Default::default(),
             path: None,
+            migration_source: None,
             error,
             settings: false,
             appearance: Default::default(),
@@ -314,6 +323,7 @@ impl App {
             extract_notes: None,
             midi_import: None,
             project_import: None,
+            version_prompt: None,
             vocal_export: None,
             dropped_project:None,
             rename: None,
@@ -390,6 +400,7 @@ impl App {
     pub fn open_path(&mut self, path: PathBuf) {
         self.stop_midi_recording(false);
         self.project_import=None;
+        self.version_prompt = None;
         if storage::ProjectFormat::from_path(&path).is_none() {
             let ctx = self.context.clone();
             if rynthvx::project_import::is_midi(&path) {
@@ -404,17 +415,57 @@ impl App {
         ui::piano::cancel_audition(self);
         self.midi_import = None;
         match storage::load_with_meta(&path) {
-            Ok(loaded)
-                if loaded.needs_sv1_migration()
-                    || self.needs_missing_voice_check(&loaded.project)
-                    || crate::editor::project_needs_cleanup(&loaded.project) =>
-            {
-                self.queue_project_open(path, loaded);
-            }
             Ok(loaded) => {
-                self.apply_loaded_project(loaded.project, Some(path), true);
+                if self.needs_old_version_prompt(&loaded) {
+                    self.version_prompt = Some(VersionPrompt { path, loaded });
+                } else {
+                    self.continue_open_loaded(path, loaded);
+                }
             }
             Err(e) => self.error = Some(e),
+        }
+    }
+
+    fn needs_old_version_prompt(&self, loaded: &storage::LoadedProject) -> bool {
+        if loaded.needs_sv1_migration() || self.preferences.editor.skip_old_version_prompt {
+            return false;
+        }
+        let latest = match loaded.format {
+            storage::ProjectFormat::Svp => crate::model::SVP_VERSION,
+            storage::ProjectFormat::Rvp => crate::model::RVP_VERSION,
+            _ => return false,
+        };
+        loaded.source_version < latest
+    }
+
+    fn continue_open_loaded(&mut self, path: PathBuf, loaded: storage::LoadedProject) {
+        if loaded.needs_sv1_migration()
+            || self.needs_missing_voice_check(&loaded.project)
+            || crate::editor::project_needs_cleanup(&loaded.project)
+        {
+            self.queue_project_open(path, loaded);
+        } else {
+            self.apply_loaded_project(loaded.project, Some(path), true);
+        }
+    }
+
+    fn version_prompt_dialog(&mut self, ctx: &Context) {
+        let Some(prompt) = self.version_prompt.take() else { return };
+        let latest = match prompt.loaded.format {
+            storage::ProjectFormat::Svp => crate::model::SVP_VERSION,
+            storage::ProjectFormat::Rvp => crate::model::RVP_VERSION,
+            _ => 0,
+        };
+        match crate::ui::version_prompt::dialog(ctx, prompt.loaded.source_version, latest) {
+            Some(crate::ui::version_prompt::Action::Yes) => {
+                self.continue_open_loaded(prompt.path, prompt.loaded);
+            }
+            Some(crate::ui::version_prompt::Action::No) => {}
+            Some(crate::ui::version_prompt::Action::Skip) => {
+                self.preferences.editor.skip_old_version_prompt = true;
+                self.continue_open_loaded(prompt.path, prompt.loaded);
+            }
+            None => self.version_prompt = Some(prompt),
         }
     }
     pub fn request_file(&mut self, action: FileAction, ctx: &Context) {
@@ -463,6 +514,8 @@ impl App {
                 self.synthesis.reset_project();
                 self.rocoflex.clear();
                 self.path = None;
+                self.migration_source = None;
+                self.version_prompt = None;
             }
             FileAction::Open => {
                 if self.pending_open_dialog.is_none() {
@@ -565,6 +618,7 @@ impl App {
         self.plugin_dialogs(ctx);
         self.dropped_project_dialog(ctx);
         self.project_import_dialogs(ctx);
+        self.version_prompt_dialog(ctx);
         if let Some(action) = self.pending.clone() {
             let title=match &action {FileAction::New=>crate::i18n::t("New..."),FileAction::Open|FileAction::OpenPath(_)=>crate::i18n::t("Open..."),FileAction::ImportMidi=>crate::i18n::t("Import..."),FileAction::Close=>crate::i18n::t("Quit...")};
             match ui::prompt::unsaved(ctx,title) {
@@ -741,6 +795,7 @@ impl App {
             && !self.scripts.has_dialog()
             && self.midi_import.is_none()
             && !self.recording.has_dialog()
+            && self.version_prompt.is_none()
             && !self.project_import_has_dialog()
             && !Popup::is_any_open(&ctx)
         {
@@ -750,6 +805,7 @@ impl App {
             "MewSynthVX — {}{}",
             self.path
                 .as_ref()
+                .or(self.migration_source.as_ref())
                 .and_then(|p| p.file_stem())
                 .and_then(|p| p.to_str())
                 .unwrap_or(crate::i18n::t("untitled")),
