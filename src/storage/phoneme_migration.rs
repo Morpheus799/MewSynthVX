@@ -37,43 +37,17 @@ pub(super) fn mark(project: &mut Project) {
 /// Resolve legacy alphabets before writing a modern native SVP. RVP retains
 /// deferred provenance, so a missing bank never loses its original symbols.
 pub(super) fn for_export(project: &mut Project) -> Result<(), String> {
-    if project
+    let legacy_dictionary = project
         .dictionaries
         .values()
-        .any(|dictionary| !dictionary.legacy_entries.is_empty())
-    {
-        let settings = SynthesisSettings::load()?;
-        let directory = settings
-            .phoneme_data
-            .r3_ai_2
-            .as_deref()
-            .unwrap_or(std::path::Path::new(""));
-        let converter = PhoneConversion::discover(directory, settings.phone_conversion.as_deref())
-            .map_err(|error| error.to_string())?;
-        for dictionary in project.dictionaries.values_mut() {
-            for word in &dictionary.legacy_entries {
-                if let Some(phones) = std::sync::Arc::make_mut(&mut dictionary.entries).get_mut(word) {
-                    let tokens = phones
-                        .split_whitespace()
-                        .map(str::to_owned)
-                        .collect::<Vec<_>>();
-                    *phones = converter
-                        .direction(0, dictionary.language.id(), &tokens)
-                        .map_err(|error| error.to_string())?
-                        .join(" ");
-                    std::sync::Arc::make_mut(&mut dictionary.xsampa_entries).remove(word);
-                }
-            }
-            dictionary.legacy_entries.clear();
-        }
-    }
-    if !project
+        .any(|dictionary| !dictionary.legacy_entries.is_empty());
+    let legacy_notes = project
         .library
         .iter()
         .chain(project.tracks.iter().map(|track| &track.main_group))
         .flat_map(|group| &group.notes)
-        .any(Note::has_legacy_phonemes)
-    {
+        .any(Note::has_legacy_phonemes);
+    if !legacy_dictionary && !legacy_notes {
         return Ok(());
     }
     let pending = project
@@ -93,7 +67,7 @@ pub(super) fn for_export(project: &mut Project) -> Result<(), String> {
     let mut contexts = HashMap::<String, Vec<(Language, bool)>>::new();
     for track in &project.tracks {
         for reference in track.references() {
-            if !pending.contains(&reference.group_id) {
+            if !pending.contains(&reference.group_id) && !legacy_dictionary {
                 continue;
             }
             let Some(selection) = catalog.resolve(&track.main_ref.database, &reference.database)?
@@ -129,11 +103,45 @@ pub(super) fn for_export(project: &mut Project) -> Result<(), String> {
                 ));
         }
     }
+    let modern = contexts.values().flatten().any(|(_, modern)| *modern);
     let directory = settings
         .phoneme_data
         .r3_ai_2
         .as_deref()
         .unwrap_or(std::path::Path::new(""));
+    if legacy_dictionary {
+        if modern {
+            let converter =
+                PhoneConversion::discover(directory, settings.phone_conversion.as_deref())
+                    .map_err(|error| error.to_string())?;
+            for dictionary in project.dictionaries.values_mut() {
+                for word in &dictionary.legacy_entries {
+                    if let Some(phones) = std::sync::Arc::make_mut(&mut dictionary.entries).get_mut(word) {
+                        let tokens = phones
+                            .split_whitespace()
+                            .map(str::to_owned)
+                            .collect::<Vec<_>>();
+                        *phones = converter
+                            .direction(0, dictionary.language.id(), &tokens)
+                            .map_err(|error| error.to_string())?
+                            .join(" ");
+                        std::sync::Arc::make_mut(&mut dictionary.xsampa_entries).remove(word);
+                    }
+                }
+                dictionary.legacy_entries.clear();
+            }
+        } else {
+            // SV1-family voices use the original symbol table, where every legacy
+            // symbol is already valid. Clearing the marks avoids requiring the FST
+            // (and its installed-SV2 extraction) for these projects.
+            for dictionary in project.dictionaries.values_mut() {
+                dictionary.legacy_entries.clear();
+            }
+        }
+    }
+    if !legacy_notes {
+        return Ok(());
+    }
     let mut conversion = None;
     for group in project
         .library
