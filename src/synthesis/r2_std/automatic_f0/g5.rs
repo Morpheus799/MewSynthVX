@@ -1,5 +1,5 @@
 //! Flat 389870, 38a230 and 38c490. G5 has independent phone and note clocks.
-mod duration;
+pub(crate) mod duration;
 mod frontend;
 use super::super::{
     dds_pitch::{Score, score},
@@ -91,7 +91,12 @@ impl Generator {
     ) -> Result<super::super::pitch_model::Prediction> {
         let mut score = score(phrase, prepared, language, f64::from(self.step))?;
         if let Some(tree) = &self.duration {
-            score.durations = duration::predict(tree, &score)?;
+            score.durations = duration::predict(
+                tree,
+                score.notes.iter().map(|note| note.duration_seconds),
+                &score.phones,
+                |_| {},
+            )?;
         }
         let tree = &self.tree;
         let c = &tree.node(self.core).map_err(error)?.children;

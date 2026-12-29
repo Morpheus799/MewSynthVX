@@ -162,7 +162,12 @@ impl PreparedVoice {
         match self.family {
             VoiceFamily::R1Std | VoiceFamily::R2Std => return Err(VoiceError::new("STD banks do not use neural stage preparation")),
             VoiceFamily::Sv1 => {
-                crate::synthesis::stages::sv1_duration::Sv1DurationStage::prepare(self.model("duration")?)?;
+                let duration_tree = self.model("duration")?;
+                if crate::synthesis::stages::sv1_duration::is_g5d_duration(duration_tree) {
+                    crate::synthesis::stages::sv1_duration::Sv1G5dDurationStage::prepare(duration_tree)?;
+                } else {
+                    crate::synthesis::stages::sv1_duration::Sv1DurationStage::prepare(duration_tree)?;
+                }
                 Sv1F0Stage::prepare_native_with_features(
                     self.model("f0")?,
                     self.f0_enhancement.unwrap_or(0.0),

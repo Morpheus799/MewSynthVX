@@ -1,9 +1,12 @@
 //! Flat 3778d0, 378740 and 378c60. Normalize each packet twice, with
 //! the bank's consonant limits applied between the two passes.
 use super::{frontend::Symbols, *};
-use crate::synthesis::voice::resolve_alphabet;
+use crate::synthesis::{
+    stages::f0::TimedPhone,
+    voice::{ResolvedPhone, resolve_alphabet},
+};
 
-pub(super) fn validate(tree: &Tree) -> Result<()> {
+pub(crate) fn validate(tree: &Tree) -> Result<()> {
     let root = tree.node(tree.root_index()).map_err(error)?;
     let version = duration_version(root.type_id).ok_or(Error::Format("G5d root"))?;
     if root.children.len() != version + 2 {
@@ -16,40 +19,58 @@ pub(super) fn validate(tree: &Tree) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn predict(tree: &Tree, score: &Score) -> Result<Vec<f64>> {
+pub(crate) fn predict<'a>(
+    tree: &'a Tree,
+    note_seconds: impl Iterator<Item = f64>,
+    phones: &[TimedPhone],
+    mut on_phone: impl FnMut(ResolvedPhone<'a>),
+) -> Result<Vec<f64>> {
     let modules = &tree.node(tree.root_index()).map_err(error)?.children;
     let format = modules[0];
     let fields = &tree.node(format).map_err(error)?.children;
     let (inventories, operators) = fields.split_at(fields.len() - 4);
     let symbols = Symbols::read(tree, inventories)?;
-    let minimum = vector(tree, operators[2])?;
-    let maximum = vector(tree, operators[3])?;
+    let first = vector(tree, operators[2])?;
+    let second = vector(tree, operators[3])?;
+    if first.len() != second.len() {
+        return Err(Error::Format("G5d duration limit lengths differ"));
+    }
+    let (minimum, maximum) = if first.iter().zip(second).all(|(low, high)| low <= high) {
+        (first, second)
+    } else if second.iter().zip(first).all(|(low, high)| low <= high) {
+        (second, first)
+    } else {
+        return Err(Error::Format("G5d inconsistent duration limits"));
+    };
     let width = word(&tree.payload(format).map_err(error)?, 0)? as usize;
-    if width < 4 || width.saturating_mul(score.phones.len()) > 32000000 {
+    if width < 4 || width.saturating_mul(phones.len()) > 32000000 {
         return Err(Error::Format("G5d feature width"));
     }
-    let mut input = Sequence::zeros(score.phones.len(), width).map_err(error)?;
+    let mut input = Sequence::zeros(phones.len(), width).map_err(error)?;
     let mut language_ids = Vec::new();
     let mut bounds = Vec::new();
     let mut packets = Vec::new();
     let mut start = 0;
-    for (i, note) in score.notes.iter().enumerate() {
-        let count = score.phones[start..]
+    for (i, seconds) in note_seconds.enumerate() {
+        let count = phones[start..]
             .iter()
             .take_while(|p| p.note_index == i)
             .count();
         if count == 0 {
             return Err(Error::Format("G5d empty phone packet"));
         }
-        let duration = note.duration_seconds as f32;
+        let duration = seconds as f32;
+        if !duration.is_finite() || duration < 0.0 {
+            return Err(Error::Format("G5d note duration"));
+        }
         for j in 0..count {
-            let phone = &score.phones[start + j];
+            let phone = &phones[start + j];
             let resolved = resolve_alphabet(
                 &symbols.languages,
                 symbols.unified,
                 &phone.language,
                 &phone.token,
-                false,
+                phone.xsampa,
             )
             .map_err(error)?;
             let id = resolved.unified_phone_index;
@@ -79,6 +100,7 @@ pub(super) fn predict(tree: &Tree, score: &Score) -> Result<Vec<f64>> {
                 }
                 Some((low, high))
             };
+            on_phone(resolved);
             bounds.push(limit);
         }
         packets.push((start..start + count, duration));

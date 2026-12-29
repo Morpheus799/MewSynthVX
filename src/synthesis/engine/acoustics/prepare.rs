@@ -62,12 +62,17 @@ pub(super) fn prepare_acoustics_with_host(
                     "SV1 duration does not accept an identity condition",
                 ));
             }
-            let native = Sv1DurationStage::prepare(voice.model("duration")?)?
-                .predict_explicit_with_scales(&phrase.records, phrase.sv1_controls.as_ref().map(|controls| controls.duration_scales.as_slice()))?;
+            let duration_tree = voice.model("duration")?;
+            let scales = phrase.sv1_controls.as_ref().map(|c| c.duration_scales.as_slice());
+            let native = if crate::synthesis::stages::sv1_duration::is_g5d_duration(duration_tree) {
+                crate::synthesis::stages::sv1_duration::Sv1G5dDurationStage::prepare(duration_tree)?
+                    .predict(&phrase.records, scales)?
+            } else {
+                Sv1DurationStage::prepare(duration_tree)?
+                    .predict_explicit_with_scales(&phrase.records, scales)?
+            };
             if native.record_seconds.len() != prepared_phrase.notes.len() {
-                return Err(VoiceError::new(
-                    "SV1 derived note durations differ from the phrase",
-                ));
+                return Err(VoiceError::new("SV1 derived note durations differ from the phrase"));
             }
             native.result
         }

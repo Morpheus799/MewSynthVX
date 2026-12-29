@@ -14,32 +14,57 @@ pub(super) fn execute(
     scalars: &[f32],
     scales: Option<&[f32]>,
 ) -> Result<(Vec<PhoneDuration>, Vec<f64>)> {
-    if scales.is_some_and(|scales| scales.len() != scalars.len()
-        || scales.iter().any(|scale| !scale.is_finite() || *scale < 0.0))
-    {
-        return Err(VoiceError::new("SV1 duration scales differ from the phoneme timeline"));
-    }
     let normalizer = tree.range_normalizer(tree.node(frontend)?.children[3])?;
     let mut values = vec![0.0; scalars.len()];
     normalizer
         .denormalize(scalars, &mut values)
         .map_err(|error| VoiceError::new(error.to_string()))?;
-    let mut result = Vec::with_capacity(scalars.len());
+    let classes = records.iter()
+        .flat_map(|record| &record.phones)
+        .map(|phone| {
+            tree.resolve_phone_alphabet(&phone.language, &phone.token, phone.xsampa)
+                .map(|resolved| resolved.source_class)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    allocate(records, &classes, values.len(), scales, |range, seconds| {
+        let predictions = &mut values[range];
+        for value in predictions.iter_mut() {
+            *value = value.exp();
+        }
+        let sum = predictions.iter().fold(0.0_f32, |sum, value| sum + value);
+        if !sum.is_finite() || sum <= 0.0 {
+            return Err(VoiceError::new("SV1 duration prediction cannot be normalized"));
+        }
+        let reciprocal = sum.recip();
+        Ok(predictions.iter()
+            .map(|value| f64::from((f64::from(*value * reciprocal) * seconds) as f32))
+            .collect())
+    })
+}
+
+/// Both predictors use the original record indices, including phone-less sustains.
+pub(super) fn allocate(
+    records: &[DurationRecord],
+    classes: &[Option<&str>],
+    phone_count: usize,
+    scales: Option<&[f32]>,
+    mut predict_seconds: impl FnMut(std::ops::Range<usize>, f64) -> Result<Vec<f64>>,
+) -> Result<(Vec<PhoneDuration>, Vec<f64>)> {
+    if classes.len() != phone_count
+        || scales.is_some_and(|values| {
+            values.len() != phone_count || values.iter().any(|v| !v.is_finite() || *v < 0.0)
+        })
+    {
+        return Err(VoiceError::new("SV1 duration inputs differ from the phoneme timeline"));
+    }
+    let mut result = Vec::with_capacity(phone_count);
     let mut record_seconds = Vec::with_capacity(records.len());
     let mut pending_linked = VecDeque::new();
     let mut cursor = 0_usize;
     let mut carry = 0.0_f64;
     for (record_index, record) in records.iter().enumerate() {
         let (_, seconds) = frontend::timing(record)?;
-        let count = record.phones.len();
-        let end = cursor
-            .checked_add(count)
-            .filter(|end| *end <= values.len())
-            .ok_or_else(|| VoiceError::new("SV1 duration scalar count differs from its records"))?;
-        let predictions = &mut values[cursor..end];
-        let first_phone = cursor;
-        cursor = end;
-        if predictions.is_empty() {
+        if record.phones.is_empty() {
             let share = pending_linked
                 .pop_front()
                 .unwrap_or_else(|| borrow_onset(seconds, &[], &[], &mut carry));
@@ -47,40 +72,22 @@ pub(super) fn execute(
             continue;
         }
         pending_linked.clear();
-
-        for value in predictions.iter_mut() {
-            *value = value.exp();
+        let end = cursor.checked_add(record.phones.len())
+            .filter(|end| *end <= phone_count)
+            .ok_or_else(|| VoiceError::new("SV1 duration prediction is shorter than its records"))?;
+        let range = cursor..end;
+        cursor = end;
+        let mut seconds_by_phone = predict_seconds(range.clone(), seconds)?;
+        let classes = &classes[range.clone()];
+        if seconds_by_phone.len() != classes.len() {
+            return Err(VoiceError::new("SV1 duration packet has the wrong phone count"));
         }
-        let sum = predictions.iter().fold(0.0_f32, |sum, value| sum + value);
-        if !sum.is_finite() || sum <= 0.0 {
-            return Err(VoiceError::new(
-                "SV1 duration prediction cannot be normalized",
-            ));
-        }
-        let reciprocal = sum.recip();
-        let mut seconds_by_phone: Vec<_> = predictions
-            .iter()
-            .map(|value| f64::from((f64::from(*value * reciprocal) * seconds) as f32))
-            .collect();
-        if let Some(scales) = scales {
-            for (seconds, &scale) in seconds_by_phone.iter_mut().zip(&scales[first_phone..end]) {
-                if scale != 1.0 { *seconds *= f64::from(scale); }
-            }
-        }
-        let classes = record
-            .phones
-            .iter()
-            .map(|phone| {
-                tree.resolve_phone_alphabet(&phone.language, &phone.token,phone.xsampa)
-                    .map(|phone| phone.source_class)
-            })
-            .collect::<Result<Vec<_>>>()?;
-        let target = borrow_onset(seconds, &seconds_by_phone, &classes, &mut carry);
+        let target = borrow_onset(seconds, &seconds_by_phone, classes, &mut carry);
         let (host_share, linked_shares) =
             partition_linked_durations(target, seconds, &record.linked_durations_seconds);
         record_seconds.push(host_share);
         pending_linked.extend(linked_shares);
-        redistribute(&mut seconds_by_phone, &classes, target)?;
+        redistribute(&mut seconds_by_phone, classes, target, scales.map(|s| &s[range]))?;
         result.extend(seconds_by_phone.into_iter().enumerate().map(
             |(phone_index, duration_seconds)| PhoneDuration {
                 record_index,
@@ -90,7 +97,7 @@ pub(super) fn execute(
             },
         ));
     }
-    if cursor != values.len() {
+    if cursor != phone_count {
         return Err(VoiceError::new(
             "SV1 duration has surplus scalar predictions",
         ));
@@ -158,7 +165,7 @@ fn borrow_onset(seconds: f64, phones: &[f64], classes: &[Option<&str>], carry: &
     target
 }
 
-fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target: f64) -> Result<()> {
+fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target: f64, scales: Option<&[f32]>) -> Result<()> {
     let sustained =
         |class: Option<&str>| matches!(class, Some("vowel" | "diphthong" | "coda" | "silence"));
     let (mut sustained_sum, mut other_sum) = (0.0, 0.0);
@@ -178,6 +185,18 @@ fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target: f64) -> Re
             (other_target, other_sum)
         };
         *seconds = if sum > 0.0 { target * *seconds / sum } else { 0.0 };
+    }
+    // SV1 multiplies the per-phone duration scales after the class split and
+    // before the final normalization (0x7ff74956e5b0).
+    if let Some(scales) = scales {
+        if scales.len() != phones.len() {
+            return Err(VoiceError::new(
+                "SV1 phone duration scales differ from the phone timeline",
+            ));
+        }
+        for (seconds, &scale) in phones.iter_mut().zip(scales) {
+            if scale != 1.0 { *seconds *= f64::from(scale); }
+        }
     }
     let sum: f64 = phones.iter().sum();
     if !sum.is_finite() || sum <= 0.0 {

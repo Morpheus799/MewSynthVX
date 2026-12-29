@@ -113,11 +113,13 @@ pub(super) fn describe_with_metadata(
             }
         } else if model_key(&key) {
             let header = archive.prefix(index, 28)?;
-            let role = match embedded::root_type(&header)? {
+            let root = embedded::root_type(&header)?;
+            let role = match root {
                 types::DURATION_TYPE_ID => "duration",
                 types::F0_WRAPPER_TYPE_ID => "f0",
                 types::TIMBRE_TYPE_ID => "timbre",
                 types::VOCODER_TYPE_ID => "vocoder",
+                _ if crate::synthesis::r2_std::automatic_f0::duration_version(root).is_some() => "duration",
                 _ => return Err(VoiceError::new("Unsupported SV1 model type")),
             };
             if role == "f0" || models.insert(role, index).is_some() {

@@ -4,6 +4,7 @@ pub(super) mod g1;
 pub(super) mod g2;
 pub(super) mod g3;
 pub(super) mod g5;
+pub(crate) use g5::{duration as g5_duration, duration_version};
 mod legacy;
 mod model;
 mod network;
