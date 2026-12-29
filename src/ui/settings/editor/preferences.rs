@@ -79,6 +79,7 @@ pub struct EditorPreferences {
     pub simplify_freehand_curves: bool,
     pub snap_points_to_zero: bool,
     pub automatic_language_detection: bool,
+    pub skip_old_version_prompt: bool,
 }
 impl Default for EditorPreferences {
     fn default() -> Self {
@@ -112,6 +113,7 @@ impl Default for EditorPreferences {
             simplify_freehand_curves: true,
             snap_points_to_zero: false,
             automatic_language_detection: false,
+            skip_old_version_prompt: false,
         }
     }
 }
