@@ -34,7 +34,7 @@ impl<'a> Sv1G5dDurationStage<'a> {
         Ok(Self { tree })
     }
 
-    pub(crate) fn predict(&self, records: &[DurationRecord]) -> Result<(DurationResult, Vec<f64>)> {
+    pub(crate) fn predict(&self, records: &[DurationRecord], scales: Option<&[f32]>) -> Result<(DurationResult, Vec<f64>)> {
         let mut notes = Vec::with_capacity(records.len());
         let mut phones = Vec::new();
         let mut note_of_record = Vec::with_capacity(records.len());
@@ -100,6 +100,7 @@ impl<'a> Sv1G5dDurationStage<'a> {
             }
             pending_linked.clear();
             let count = record.phones.len();
+            let first_phone = cursor;
             let mut seconds_by_phone = Vec::with_capacity(count);
             for _ in 0..count {
                 let value = *values.get(cursor).ok_or_else(|| {
@@ -126,7 +127,7 @@ impl<'a> Sv1G5dDurationStage<'a> {
             );
             record_seconds.push(host_share);
             pending_linked.extend(linked_shares);
-            super::postprocess::redistribute(&mut seconds_by_phone, &classes, target)?;
+            super::postprocess::redistribute(&mut seconds_by_phone, &classes, target, scales.map(|scales| &scales[first_phone..cursor]))?;
             for (phone_index, value) in seconds_by_phone.into_iter().enumerate() {
                 durations.push(PhoneDuration {
                     record_index,

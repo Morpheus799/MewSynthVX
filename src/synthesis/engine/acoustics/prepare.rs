@@ -66,7 +66,10 @@ pub(super) fn prepare_acoustics_with_host(
             if crate::synthesis::stages::sv1_duration::is_g5d_duration(duration_tree) {
                 let (result, record_seconds) =
                     crate::synthesis::stages::sv1_duration::Sv1G5dDurationStage::prepare(duration_tree)?
-                        .predict(&phrase.records)?;
+                        .predict(
+                            &phrase.records,
+                            phrase.sv1_controls.as_ref().map(|controls| controls.duration_scales.as_slice()),
+                        )?;
                 if record_seconds.len() != prepared_phrase.notes.len() {
                     return Err(VoiceError::new(
                         "SV1 derived note durations differ from the phrase",

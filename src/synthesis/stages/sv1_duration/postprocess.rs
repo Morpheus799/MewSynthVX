@@ -62,11 +62,6 @@ pub(super) fn execute(
             .iter()
             .map(|value| f64::from((f64::from(*value * reciprocal) * seconds) as f32))
             .collect();
-        if let Some(scales) = scales {
-            for (seconds, &scale) in seconds_by_phone.iter_mut().zip(&scales[first_phone..end]) {
-                if scale != 1.0 { *seconds *= f64::from(scale); }
-            }
-        }
         let classes = record
             .phones
             .iter()
@@ -80,7 +75,7 @@ pub(super) fn execute(
             partition_linked_durations(target, seconds, &record.linked_durations_seconds);
         record_seconds.push(host_share);
         pending_linked.extend(linked_shares);
-        redistribute(&mut seconds_by_phone, &classes, target)?;
+        redistribute(&mut seconds_by_phone, &classes, target, scales.map(|scales| &scales[first_phone..end]))?;
         result.extend(seconds_by_phone.into_iter().enumerate().map(
             |(phone_index, duration_seconds)| PhoneDuration {
                 record_index,
@@ -158,7 +153,7 @@ pub(super) fn borrow_onset(seconds: f64, phones: &[f64], classes: &[Option<&str>
     target
 }
 
-pub(super) fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target: f64) -> Result<()> {
+pub(super) fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target: f64, scales: Option<&[f32]>) -> Result<()> {
     let sustained =
         |class: Option<&str>| matches!(class, Some("vowel" | "diphthong" | "coda" | "silence"));
     let (mut sustained_sum, mut other_sum) = (0.0, 0.0);
@@ -178,6 +173,18 @@ pub(super) fn redistribute(phones: &mut [f64], classes: &[Option<&str>], target:
             (other_target, other_sum)
         };
         *seconds = if sum > 0.0 { target * *seconds / sum } else { 0.0 };
+    }
+    // SV1 multiplies the per-phone duration scales after the class split and
+    // before the final normalization (0x7ff74956e5b0).
+    if let Some(scales) = scales {
+        if scales.len() != phones.len() {
+            return Err(VoiceError::new(
+                "SV1 phone duration scales differ from the phone timeline",
+            ));
+        }
+        for (seconds, &scale) in phones.iter_mut().zip(scales) {
+            if scale != 1.0 { *seconds *= f64::from(scale); }
+        }
     }
     let sum: f64 = phones.iter().sum();
     if !sum.is_finite() || sum <= 0.0 {
