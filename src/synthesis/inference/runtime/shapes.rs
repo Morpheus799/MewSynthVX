@@ -20,12 +20,17 @@ impl ModelRuntime<'_> {
             PreparedModule::Attention(layer) => Some(layer.config().query_channels),
             PreparedModule::Conditional(config) => Some(config.input_channels),
             PreparedModule::Gated(config) => Some(config.input_channels),
-            PreparedModule::SamplerNetwork => {
+            PreparedModule::BlockConv1d | PreparedModule::SamplerNetwork => {
                 if let Some(&child) = node.children.first() {
                     self.input_channels(child)?
                 } else {
                     None
                 }
+            }
+            PreparedModule::Residual => {
+                let left = self.input_channels(node.children[0])?;
+                let right = self.input_channels(node.children[1])?;
+                left.or(right)
             }
             PreparedModule::Sequential => {
                 let mut result = None;

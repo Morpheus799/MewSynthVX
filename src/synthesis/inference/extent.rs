@@ -51,6 +51,14 @@ pub fn required_input(
                 .ok_or_else(overflow)?
                 .div_ceil(op.config.stride)
         }
+        PreparedModule::BlockConv1d => {
+            required_input(tree, child(&node.children, 0)?, output, false)?.main
+        }
+        PreparedModule::Residual => {
+            let left = required_input(tree, child(&node.children, 0)?, output, false)?;
+            let right = required_input(tree, child(&node.children, 1)?, output, false)?;
+            left.main.max(right.main)
+        }
         PreparedModule::Sequential => {
             let mut needed = output;
             for &child in node.children.iter().rev() {

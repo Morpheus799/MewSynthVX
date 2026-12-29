@@ -227,6 +227,8 @@ fn descriptor(
             Some(config.output_channels),
             false,
         ),
+        PreparedModule::BlockConv1d => ("block_conv1d", None, None, false),
+        PreparedModule::Residual => ("residual", None, None, false),
         PreparedModule::SamplerNetwork => ("sampler_network", None, Some(256), false),
         _ => return None,
     })

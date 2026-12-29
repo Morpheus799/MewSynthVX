@@ -90,6 +90,8 @@ pub enum PreparedModule {
     Conditional(ConditionalConfig),
     Gated(GatedConfig),
     SamplerNetwork,
+    BlockConv1d,
+    Residual,
     Unsupported,
 }
 

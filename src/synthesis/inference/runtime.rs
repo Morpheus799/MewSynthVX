@@ -238,6 +238,16 @@ impl<'a> ModelRuntime<'a> {
             PreparedModule::Tensor(_) | PreparedModule::PhoneSet(_) => {
                 return Err(VoiceError::new("Model data is not an executable operator"));
             }
+            PreparedModule::BlockConv1d => self.execute(node.children[0], input, flush)?,
+            PreparedModule::Residual => {
+                let left = self.execute(node.children[0], input, flush)?;
+                let right = self.execute(node.children[1], input, flush)?;
+                if left.frames != right.frames || left.channels != right.channels {
+                    return Err(VoiceError::new("Residual block branches differ in shape"));
+                }
+                let values = left.values.iter().zip(&right.values).map(|(a, b)| a + b).collect();
+                Sequence::new(left.frames, left.channels, values)?
+            }
             PreparedModule::Unsupported => {
                 return Err(VoiceError::new(format!(
                     "Execution is not implemented for model node {index} type {:02x?}",
