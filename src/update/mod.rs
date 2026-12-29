@@ -65,7 +65,7 @@ impl Updater {
             ctx.request_repaint();
         });
     }
-    pub fn check(&mut self, ctx: &Context, manual: bool) {
+    pub fn check(&mut self, ctx: &Context, manual: bool, plugin: bool) {
         if !self.initialized {
             self.initialize();
         }
@@ -77,7 +77,7 @@ impl Updater {
         self.prefs.last_check = now();
         let _ = self.save();
         self.message = None;
-        self.run(ctx, || release::latest().map(Event::Checked));
+        self.run(ctx, move || release::latest(plugin).map(Event::Checked));
     }
     fn poll(&mut self, ctx: &Context) -> Option<tempfile::TempDir> {
         let rx = self.worker.as_ref()?;
@@ -139,7 +139,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
             .saturating_add(86400)
             .saturating_sub(now());
         if remaining == 0 || remaining > 86400 {
-            updater.check(ctx, false);
+            updater.check(ctx, false, plugin);
         } else {
             ctx.request_repaint_after(Duration::from_secs(remaining));
         }
@@ -239,13 +239,14 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                 }
                 ui.add_space(8.);
                 ui.horizontal_wrapped(|ui| {
-                    if plugin {
-                        if ui.button(t("Download installer")).clicked() {
+                    if plugin || update.asset == release::PORTABLE {
+                        let label = if plugin { "Download installer" } else { "Download portable ZIP" };
+                        if ui.button(t(label)).clicked() {
                             if let Err(error) = open::that_detached(format!(
                                 "{}/download/v{}/{}",
                                 release::REPO,
                                 update.version,
-                                release::FILE
+                                update.asset
                             )) {
                                 app.error = Some(error.to_string());
                             }

@@ -20,6 +20,20 @@ pub const FILE: &str = "MewSynthVX-macos-arm64.pkg";
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 pub const FILE: &str = "MewSynthVX-macos-x86_64.pkg";
 
+pub const PORTABLE: &str = "MewSynthVX-windows-x86_64-portable.zip";
+
+fn package(plugin: bool) -> &'static str {
+    if cfg!(windows) && !plugin {
+        let installed = std::env::current_exe().ok().is_some_and(|exe| {
+            exe.with_file_name("MewSynthVX.install.ini").is_file()
+        });
+        if !installed {
+            return PORTABLE;
+        }
+    }
+    FILE
+}
+
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
@@ -35,13 +49,14 @@ struct Asset {
     digest: Option<String>,
 }
 pub struct Update {
+    pub asset: &'static str,
     pub version: Version,
     pub notes: String,
     size: u64,
     digest: String,
 }
 
-fn fetch(url: &str, path: &Path, limit: u64, timeout: u32) -> Result<(), String> {
+fn fetch(url: &str, path: &Path, limit: u64, timeout: u32) -> Result<bool, String> {
     #[cfg(windows)]
     let curl = PathBuf::from(std::env::var_os("SystemRoot").ok_or("Missing SystemRoot")?)
         .join("System32/curl.exe");
@@ -74,27 +89,35 @@ fn fetch(url: &str, path: &Path, limit: u64, timeout: u32) -> Result<(), String>
             &limit.to_string(),
             "--user-agent",
             concat!("MewSynthVX/", env!("CARGO_PKG_VERSION")),
+            "--write-out",
+            "%{http_code}",
             "--output",
         ])
         .arg(path)
         .arg(url)
         .output()
         .map_err(|e| format!("curl: {e}"))?;
+    // GitHub returns 404 until the fork publishes its first stable release.
+    if url == LATEST && output.status.code() == Some(22) && output.stdout.as_slice() == b"404" {
+        return Ok(false);
+    }
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
     }
     if fs::metadata(path).map_err(|e| e.to_string())?.len() > limit {
         return Err("Download exceeded size limit".into());
     }
-    Ok(())
+    Ok(true)
 }
-pub fn latest() -> Result<Option<Update>, String> {
+pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
     if std::env::consts::ARCH != "x86_64" && !cfg!(target_os = "macos") {
         return Err("Unsupported update architecture".into());
     }
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let path = dir.path().join("latest.json");
-    fetch(LATEST, &path, 2_000_000, 30)?;
+    if !fetch(LATEST, &path, 2_000_000, 30)? {
+        return Ok(None);
+    }
     let release: Release = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     let version = Version::parse(
@@ -112,11 +135,12 @@ pub fn latest() -> Result<Option<Update>, String> {
     {
         return Ok(None);
     }
+    let name = package(plugin);
     let asset = release
         .assets
         .into_iter()
-        .find(|a| a.name == FILE)
-        .ok_or("No matching installer")?;
+        .find(|a| a.name == name)
+        .ok_or_else(|| format!("Missing release asset: {name}"))?;
     let digest = asset
         .digest
         .and_then(|d| d.strip_prefix("sha256:").map(str::to_owned))
@@ -126,6 +150,7 @@ pub fn latest() -> Result<Option<Update>, String> {
         return Err("Invalid installer size".into());
     }
     Ok(Some(Update {
+        asset: name,
         version,
         notes: release.body.unwrap_or_default(),
         size: asset.size,
@@ -134,6 +159,9 @@ pub fn latest() -> Result<Option<Update>, String> {
 }
 impl Update {
     pub fn download(self) -> Result<TempDir, String> {
+        if self.asset != FILE {
+            return Err("Portable packages must be extracted manually".into());
+        }
         let dir = tempfile::Builder::new()
             .prefix("mewsynthvx-update-")
             .tempdir()

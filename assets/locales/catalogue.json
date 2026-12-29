@@ -3552,6 +3552,7 @@
     "Convert this SV1 project? Pitch and tension will be updated, and AI retakes and phoneme strengths will be reset. A new project will be saved as a copy.": "Convert this SV1 project? Pitch and tension will be updated, and AI retakes and phoneme strengths will be reset. A new project will be saved as a copy.",
     "Choose a different file to keep the original SV1 project.": "Choose a different file to keep the original SV1 project.",
     "Skip warnings when opening older project versions": "Skip warnings when opening older project versions",
+    "Download portable ZIP": "Download portable ZIP",
     "Built-in phoneme tables are available. Some voices need additional files.": "Built-in phoneme tables are available. Some voices need additional files.",
     "Add your voice and instrument libraries in Settings when you are ready.": "Add your voice and instrument libraries in Settings when you are ready."
   },
@@ -25729,6 +25730,7 @@
       "Convert this SV1 project? Pitch and tension will be updated, and AI retakes and phoneme strengths will be reset. A new project will be saved as a copy.": "转换此 SV1 工程吗？转换会更新音高与张力，重置 AI 重录和音素力度。新工程将另存为副本。",
       "Choose a different file to keep the original SV1 project.": "请另选文件，保留原始 SV1 工程。",
       "Skip warnings when opening older project versions": "打开旧版工程时跳过版本提示",
+      "Download portable ZIP": "下载便携版 ZIP",
       "Built-in phoneme tables are available. Some voices need additional files.": "可使用内置音素表。部分声库仍需额外文件。",
       "Add your voice and instrument libraries in Settings when you are ready.": "稍后可在设置中添加声库和乐器库。"
     },
@@ -28209,6 +28211,7 @@
       "Convert this SV1 project? Pitch and tension will be updated, and AI retakes and phoneme strengths will be reset. A new project will be saved as a copy.": "要轉換此 SV1 專案嗎？轉換會更新音高與張力，重設 AI 重錄與音素強度。新專案將另存為副本。",
       "Choose a different file to keep the original SV1 project.": "請另選檔案，保留原始 SV1 專案。",
       "Skip warnings when opening older project versions": "開啟舊版專案時略過版本提示",
+      "Download portable ZIP": "下載免安裝版 ZIP",
       "Built-in phoneme tables are available. Some voices need additional files.": "可使用內建音素表。部分聲庫仍需額外檔案。",
       "Add your voice and instrument libraries in Settings when you are ready.": "稍後可在設定中新增聲庫與樂器庫。"
     },

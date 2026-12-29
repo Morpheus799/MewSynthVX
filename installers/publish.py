@@ -1,4 +1,4 @@
-"""Publish only a complete set of GitHub Actions installers."""
+"""Publish the four installers and the standalone Windows portable ZIP together."""
 import hashlib
 import json
 import os
@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tomllib
+import zipfile
 
 
 repo = os.environ["GITHUB_REPOSITORY"]
@@ -58,11 +59,22 @@ def main():
         package = tomllib.loads(manifest.read_text())["package"]
         require(package["version"] == version, f"{manifest} does not match {tag}")
     paths = [Path("dist", platform, name) for platform, name in files.items()]
+    portable = Path("dist", "windows-2025", "MewSynthVX-windows-x86_64-portable.zip")
+    with zipfile.ZipFile(portable) as archive:
+        required = {"MewSynthVX.exe", "std-resources/r1/r1_llsm2.dll", "LICENSE", "THIRD-PARTY-NOTICES.txt"}
+        names = set(archive.namelist())
+        require(required <= names and all(name in required or name.startswith("std-resources/") for name in names),
+                "Unexpected portable package contents")
+        require(archive.testzip() is None, "Damaged portable ZIP")
+        for name in ("MewSynthVX.exe", "std-resources/r1/r1_llsm2.dll"):
+            with archive.open(name) as member:
+                require(member.read(2) == b"MZ", f"Invalid portable binary: {name}")
+    paths.append(portable)
     digests = {}
     for path in paths:
         with path.open("rb") as stream:
             header = stream.read(12)
-            expected = {".exe": b"MZ", ".pkg": b"xar!", ".run": b"#!/bin/bash"}
+            expected = {".exe": b"MZ", ".pkg": b"xar!", ".run": b"#!/bin/bash", ".zip": b"PK\x03\x04"}
             require(header.startswith(expected[path.suffix]), f"Invalid installer {path}")
             stream.seek(0)
             digests[path.name] = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
@@ -75,7 +87,9 @@ def main():
                 "Release already public or points at another commit")
     else:
         notes = api("releases/generate-notes", "POST", tag_name=tag, target_commitish=sha)
-        intro = ("Choose standalone, VST3 (instrument and ARA), or both. Close your DAW first. "
+        intro = ("On Windows, extract the portable ZIP to use the editor without file associations. "
+                 "Choose the EXE installer to register the editor for .rvp files or install VST3 and ARA. "
+                 "Close your DAW before updating plug-ins. "
                  "Windows and macOS installers are unsigned. On Linux run "
                  "`bash MewSynthVX-linux-x86_64.run`.\n\n")
         draft = api("releases", "POST", tag_name=tag, target_commitish=sha,
@@ -89,7 +103,7 @@ def main():
     endpoint = f"releases/{draft['id']}"
     assets = api(endpoint)["assets"]
     require({a["name"]: a["digest"] for a in assets if a["state"] == "uploaded"} == digests,
-            "Installer set or SHA-256 mismatch")
+            "Release package set or SHA-256 mismatch")
     release = api(endpoint, "PATCH", tag_name=tag, draft=False, prerelease=False, make_latest="true")
     print(release["html_url"])
 

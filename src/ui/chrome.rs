@@ -143,7 +143,7 @@ pub fn menus(app: &mut App, ui: &mut Ui) {
             });
             menu::button(ui, crate::i18n::t("Help"), |ui| {
                 if item(ui, crate::i18n::t("Check for Updates"), "", true) {
-                    app.updater.check(&ctx, true);
+                    app.updater.check(&ctx, true, app.host.is_plugin());
                 }
                 if item(ui, crate::i18n::t("About MewSynthVX"), "", true) {
                     app.about = true;
@@ -176,7 +176,7 @@ pub fn menus(app: &mut App, ui: &mut Ui) {
                     super::scripts::menu(app, ui);
                 });
                 if item(ui, crate::i18n::t("Check for Updates"), "", true) {
-                    app.updater.check(&ctx, true);
+                    app.updater.check(&ctx, true, app.host.is_plugin());
                 }
                 if item(ui, crate::i18n::t("About MewSynthVX"), "", true) {
                     app.about = true;

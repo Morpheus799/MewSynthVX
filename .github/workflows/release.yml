@@ -51,23 +51,17 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/package_vst3.ps1
+          ./scripts/package_portable.ps1
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path -LiteralPath $compiler)) {
             choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { throw "Inno Setup installation failed" }
           }
           $version = (Get-Content Cargo.toml | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
           & $compiler "/DAppRelease=$version" installers/windows.iss
+          if ($LASTEXITCODE) { throw "Installer compilation failed" }
       - if: runner.os != 'Windows'
         run: bash installers/package.sh
-      - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-standalone
-          path: |
-            target/release/rynthvx.exe
-            target/release/std-resources/r1/r1_llsm2.dll
-          if-no-files-found: error
-          retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.os }}
@@ -94,7 +88,7 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.source_run || github.run_id }}
           path: dist
-      - name: Verify and publish installers
+      - name: Verify and publish release packages
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ inputs.source_run }}
