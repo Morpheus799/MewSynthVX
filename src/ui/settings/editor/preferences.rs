@@ -50,7 +50,6 @@ pub enum ImportCleanupHandling {
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct EditorPreferences {
-    pub sv1_project_handling: rynthvx::storage::sv1_migration::Sv1ProjectHandling,
     pub import_overlap_handling: ImportCleanupHandling,
     pub musicxml_import_expression: bool,
     pub snap_playhead: bool,
@@ -84,7 +83,6 @@ pub struct EditorPreferences {
 impl Default for EditorPreferences {
     fn default() -> Self {
         Self {
-            sv1_project_handling: Default::default(),
             import_overlap_handling: Default::default(),
             musicxml_import_expression: true,
             snap_playhead: true,

@@ -445,20 +445,13 @@ impl App {
         source: PathBuf,
         mode: MidiImportMode,
         mark_imported_on_open: bool,
-        mut modified_on_open: bool,
+        modified_on_open: bool,
         mut imported: Imported,
         saved_path: Option<PathBuf>,
         from: Step,
     ) {
-        use rynthvx::storage::sv1_migration::Sv1ProjectHandling;
         let needs_migration = from <= Step::Sv1 && imported.needs_sv1_migration();
-        let handling = self.preferences.editor.sv1_project_handling;
-        if needs_migration && handling == Sv1ProjectHandling::AlwaysMigrate {
-            let source_version = imported.svp_source_version.unwrap_or(179);
-            apply_sv1_migration(&mut imported.project, source_version, Sv1MigrationOptions::default());
-            modified_on_open = true;
-        }
-        let phase = if needs_migration && handling == Sv1ProjectHandling::AlwaysAsk {
+        let phase = if needs_migration {
             Phase::Sv1Migration {
                 imported,
                 saved_path,
