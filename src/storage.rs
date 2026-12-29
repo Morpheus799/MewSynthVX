@@ -177,6 +177,16 @@ fn decode_project(bytes: &[u8], path: &Path, format: ProjectFormat) -> Result<Lo
 }
 
 pub fn save(path: &Path, project: &Project) -> Result<(), String> {
+    save_with_svp_version(path, project, None)
+}
+
+/// Like [`save`], but `svp_version` (when given) is used for the written SVP
+/// structure version instead of the current [`SVP_VERSION`].
+pub fn save_with_svp_version(
+    path: &Path,
+    project: &Project,
+    svp_version: Option<i32>,
+) -> Result<(), String> {
     let format = ProjectFormat::from_path(path).ok_or("PROJECT_UNSUPPORTED_FORMAT")?;
     if !format.can_save(project) {
         return Err(if requires_rvp(project) {
@@ -185,18 +195,19 @@ pub fn save(path: &Path, project: &Project) -> Result<(), String> {
             "PROJECT_FORMAT_INCOMPATIBLE"
         }.into());
     }
-    let bytes = encode_project_bytes(Some(path), project, format)?;
+    let bytes = encode_project_bytes(Some(path), project, format, svp_version)?;
     atomic_write(path, &bytes)
 }
 
 pub fn encode_rvp_bytes(project: &Project) -> Result<Vec<u8>, String> {
-    encode_project_bytes(None, project, ProjectFormat::Rvp)
+    encode_project_bytes(None, project, ProjectFormat::Rvp, None)
 }
 
 fn encode_project_bytes(
     base_path: Option<&Path>,
     project: &Project,
     format: ProjectFormat,
+    svp_version: Option<i32>,
 ) -> Result<Vec<u8>, String> {
     let mut ordered = project.clone();
     normalize_pitch_curves(&mut ordered);
@@ -215,7 +226,7 @@ fn encode_project_bytes(
     validate(&ordered)?;
     ordered.version = match format {
         ProjectFormat::Rvp | ProjectFormat::Tlp | ProjectFormat::Tlpx => RVP_VERSION,
-        ProjectFormat::Svp => SVP_VERSION,
+        ProjectFormat::Svp => svp_version.unwrap_or(SVP_VERSION),
         ProjectFormat::Ixp => instrument::VERSION,
     };
     audio::save(&mut ordered);
@@ -410,7 +421,7 @@ mod import_compatibility_tests {
         marker.extra.insert("futureProperty".into(), json!([1, 2]));
         let uuid = marker.uuid.clone();
         project.tracks[0].main_group.notes = vec![marker, Note::new(0, QUARTER, 62)];
-        let svp = encode_project_bytes(None, &project, ProjectFormat::Svp).unwrap();
+        let svp = encode_project_bytes(None, &project, ProjectFormat::Svp, None).unwrap();
         let mut padded = vec![0xef, 0xbb, 0xbf];
         padded.extend(svp);
         padded.extend_from_slice(b"\0 \n\t\0\r\n");

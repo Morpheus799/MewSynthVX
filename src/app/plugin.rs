@@ -541,6 +541,8 @@ impl App {
         remember_recent: bool,
     ) {
         self.scripts.stop();
+        self.save_structure_prompt = None;
+        self.save_structure_quiet = false;
         self.language_detection = Default::default();
         self.editor = Editor::new(project);
         self.restore_transport_choices();
