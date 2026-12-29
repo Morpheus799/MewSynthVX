@@ -1,4 +1,4 @@
-name: Build and release RynthVX
+name: Build and release MewSynthVX
 on:
   push:
     tags: ['v*.*.*']

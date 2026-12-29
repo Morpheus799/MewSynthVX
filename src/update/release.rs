@@ -12,13 +12,13 @@ use tempfile::TempDir;
 pub const REPO: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 const LATEST: &str = "https://api.github.com/repos/Morpheus799/MewSynthVX/releases/latest";
 #[cfg(windows)]
-pub const FILE: &str = "RynthVX-windows-x86_64.exe";
+pub const FILE: &str = "MewSynthVX-windows-x86_64.exe";
 #[cfg(target_os = "linux")]
-pub const FILE: &str = "RynthVX-linux-x86_64.run";
+pub const FILE: &str = "MewSynthVX-linux-x86_64.run";
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-pub const FILE: &str = "RynthVX-macos-arm64.pkg";
+pub const FILE: &str = "MewSynthVX-macos-arm64.pkg";
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
-pub const FILE: &str = "RynthVX-macos-x86_64.pkg";
+pub const FILE: &str = "MewSynthVX-macos-x86_64.pkg";
 
 #[derive(Deserialize)]
 struct Release {

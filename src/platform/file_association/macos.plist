@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-    <key>CFBundleIdentifier</key><string>io.github.rynthvx.project-launcher</string>
-    <key>CFBundleName</key><string>RynthVX</string>
+    <key>CFBundleIdentifier</key><string>io.github.morpheus799.mewsynthvx.project-launcher</string>
+    <key>CFBundleName</key><string>MewSynthVX</string>
     <key>CFBundleExecutable</key><string>applet</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -11,14 +11,14 @@
     <key>NSAppleScriptEnabled</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>CFBundleDocumentTypes</key><array><dict>
-        <key>CFBundleTypeName</key><string>RynthVX Project</string>
+        <key>CFBundleTypeName</key><string>MewSynthVX Project</string>
         <key>CFBundleTypeRole</key><string>Editor</string>
-        <key>LSHandlerRank</key><string>Owner</string>
+        <key>LSHandlerRank</key><string>Alternate</string>
         <key>LSItemContentTypes</key><array><string>io.github.rynthvx.project</string></array>
     </dict></array>
-    <key>UTExportedTypeDeclarations</key><array><dict>
+    <key>UTImportedTypeDeclarations</key><array><dict>
         <key>UTTypeIdentifier</key><string>io.github.rynthvx.project</string>
-        <key>UTTypeDescription</key><string>RynthVX Project</string>
+        <key>UTTypeDescription</key><string>MewSynthVX Project</string>
         <key>UTTypeConformsTo</key><array><string>public.data</string></array>
         <key>UTTypeTagSpecification</key><dict>
             <key>public.filename-extension</key><array><string>rvp</string></array>

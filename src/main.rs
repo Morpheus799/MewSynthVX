@@ -5,16 +5,8 @@ use rynthvx::{app, crash_log, synthesis, ui};
 fn main() -> eframe::Result {
     if synthesis::phone_conversion::run_extraction_helper() { return Ok(()); }
     crash_log::install();
-    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--register-rvp") {
-        let result = std::env::current_exe().map_err(|error| error.to_string())
-            .and_then(|path| rynthvx::platform::file_association::register(&path));
-        if let Err(error) = result {
-            eprintln!("RVP registration failed: {error}");
-            std::process::exit(1);
-        }
-        return Ok(());
-    }
-    rynthvx::platform::file_association::register_in_background();
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    rynthvx::platform::file_association::register_installed_editor();
     let (preferences, preferences_error) = match rynthvx::settings_store::path("preferences.json")
         .and_then(|path| ui::settings::Preferences::load(&path))
     {

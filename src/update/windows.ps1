@@ -11,9 +11,9 @@ try {
     }
     $setup = Start-Process -Verb RunAs -FilePath $env:RVX_SETUP -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /COMPONENTS=$components" -WindowStyle Hidden -Wait -PassThru
     if ($setup.ExitCode -ne 0) { throw "Installer exited with code $($setup.ExitCode)." }
-    $launch = "$env:ProgramFiles\RynthVX\rynthvx.exe"
+    $launch = "$env:ProgramFiles\MewSynthVX\MewSynthVX.exe"
 } catch {
-    (New-Object -ComObject WScript.Shell).Popup($_.Exception.Message, 0, 'RynthVX update failed', 16)
+    (New-Object -ComObject WScript.Shell).Popup($_.Exception.Message, 0, 'MewSynthVX update failed', 16)
 } finally {
     Remove-Item -LiteralPath $env:RVX_SETUP -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $env:RVX_DIR -ErrorAction SilentlyContinue

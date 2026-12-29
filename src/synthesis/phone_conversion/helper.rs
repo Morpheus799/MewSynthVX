@@ -57,9 +57,10 @@ fn native_command(path: &Path) -> Result<Command> {
     let executable = if crate::plugin::resource_directory().is_some() {
         #[cfg(windows)]
         {
-            let root = std::env::var_os("LOCALAPPDATA")
-                .ok_or_else(|| VoiceError::new("LOCALAPPDATA unavailable"))?;
-            Path::new(&root).join("Programs/RynthVX/rynthvx.exe")
+            let root = std::env::var_os("ProgramW6432")
+                .or_else(|| std::env::var_os("ProgramFiles"))
+                .ok_or_else(|| VoiceError::new("Program Files unavailable"))?;
+            Path::new(&root).join("MewSynthVX/MewSynthVX.exe")
         }
         #[cfg(unix)]
         return Err(VoiceError::new("Installed conversion data is unavailable"));

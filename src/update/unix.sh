@@ -7,9 +7,9 @@ restart() {
     rmdir "$RVX_DIR" || true
     if [[ $status != 0 ]]; then
         if [[ $(uname) == Darwin ]]; then
-            /usr/bin/osascript -e 'display alert "RynthVX update failed" message "Try installing from GitHub Releases."' || true
+            /usr/bin/osascript -e 'display alert "MewSynthVX update failed" message "Try installing from GitHub Releases."' || true
         else
-            notify-send 'RynthVX update failed' 'Try installing from GitHub Releases.' || true
+            notify-send 'MewSynthVX update failed' 'Try installing from GitHub Releases.' || true
         fi
     fi
     if [[ -n $RVX_PROJECT ]]; then exec "$launch" "$RVX_PROJECT"; fi
@@ -28,8 +28,8 @@ if [[ $(uname) == Darwin ]]; then
 </dict></array></plist>
 EOF
     /usr/sbin/installer -pkg "$RVX_SETUP" -target CurrentUserHomeDirectory -applyChoiceChangesXML "$RVX_DIR/choices.plist"
-    launch="$HOME/Applications/RynthVX.app/Contents/MacOS/RynthVX"
+    launch="$HOME/Applications/MewSynthVX.app/Contents/MacOS/MewSynthVX"
 else
     /bin/bash "$RVX_SETUP" --update
-    launch="$HOME/.local/lib/rynthvx/rynthvx"
+    launch="$HOME/.local/lib/mewsynthvx/rynthvx"
 fi

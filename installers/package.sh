@@ -17,7 +17,7 @@ fi
 if [[ $os == Darwin ]]; then
     lipo "$build/rynthvx" -verify_arch "$arch"
     lipo "$build/std-resources/r1/libr1_llsm2.dylib" -verify_arch "$arch"
-    app="$stage/standalone/Applications/RynthVX.app/Contents"
+    app="$stage/standalone/Applications/MewSynthVX.app/Contents"
     plugins="$stage/vst3/Library/Audio/Plug-Ins/VST3"
     bin=MacOS
     ext=dylib
@@ -25,14 +25,14 @@ if [[ $os == Darwin ]]; then
         cat > "$1/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.itspoofy.rynthvx.$2</string>
+<key>CFBundleIdentifier</key><string>io.github.morpheus799.mewsynthvx.$2</string>
 <key>CFBundleName</key><string>$3</string>
 <key>CFBundleExecutable</key><string>$3</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
 <key>CFBundlePackageType</key><string>$4</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>CFBundleIconFile</key><string>RynthVX.icns</string>
+<key>CFBundleIconFile</key><string>MewSynthVX.icns</string>
 <key>NSMicrophoneUsageDescription</key><string>Record audio into a project.</string>
 </dict></plist>
 EOF
@@ -42,13 +42,13 @@ EOF
         sips -z "$size" "$size" assets/branding/app-icon.png --out "$stage/icon.iconset/icon_${size}x$size.png"
         sips -z "$((size*2))" "$((size*2))" assets/branding/app-icon.png --out "$stage/icon.iconset/icon_${size}x$size@2x.png"
     done
-    iconutil -c icns "$stage/icon.iconset" -o "$app/Resources/RynthVX.icns"
-    plist "$app" editor RynthVX APPL
-    cp "$build/rynthvx" "$app/MacOS/RynthVX"
+    iconutil -c icns "$stage/icon.iconset" -o "$app/Resources/MewSynthVX.icns"
+    plist "$app" editor MewSynthVX APPL
+    cp "$build/rynthvx" "$app/MacOS/MewSynthVX"
     cp -R "$build/std-resources" "$app/Resources/"
     cp LICENSE THIRD-PARTY-NOTICES.txt "$app/Resources/"
     codesign --force -s - "$app/Resources/std-resources/r1/libr1_llsm2.dylib"
-    codesign --force --deep -s - "$stage/standalone/Applications/RynthVX.app"
+    codesign --force --deep -s - "$stage/standalone/Applications/MewSynthVX.app"
 else
     plugins="$stage/vst3"
     cargo build --release --locked -p rynthvx_phone_helper --target x86_64-pc-windows-gnu
@@ -72,7 +72,7 @@ for type in plugin ara; do
         lipo "$lib" -verify_arch "$arch"
         cp "$lib" "$bundle/Contents/$bin/$name"
         plist "$bundle/Contents" "$type" "$name" BNDL
-        cp "$app/Resources/RynthVX.icns" "$bundle/Contents/Resources/"
+        cp "$app/Resources/MewSynthVX.icns" "$bundle/Contents/Resources/"
         codesign --force -s - "$bundle/Contents/Resources/std-resources/r1/libr1_llsm2.dylib"
         codesign --force --deep -s - "$bundle"
         nm -gU "$bundle/Contents/$bin/$name" | grep ' _GetPluginFactory$'
@@ -84,13 +84,13 @@ for type in plugin ara; do
 done
 if [[ $os == Darwin ]]; then
     for component in standalone vst3; do
-        pkgbuild --root "$stage/$component" --identifier "com.itspoofy.rynthvx.$component" \
+        pkgbuild --root "$stage/$component" --identifier "io.github.morpheus799.mewsynthvx.$component" \
             --version "$version" --install-location / "$stage/$component.pkg"
     done
-    productbuild --distribution installers/distribution.xml --package-path "$stage" "dist/RynthVX-macos-$arch.pkg"
-    installer -showChoiceChangesXML -pkg "dist/RynthVX-macos-$arch.pkg" -target CurrentUserHomeDirectory
+    productbuild --distribution installers/distribution.xml --package-path "$stage" "dist/MewSynthVX-macos-$arch.pkg"
+    installer -showChoiceChangesXML -pkg "dist/MewSynthVX-macos-$arch.pkg" -target CurrentUserHomeDirectory
 else
-    out=dist/RynthVX-linux-x86_64.run
+    out=dist/MewSynthVX-linux-x86_64.run
     cat installers/linux.sh > "$out"
     tar -czf - -C "$stage" standalone vst3 >> "$out"
     chmod +x "$out"

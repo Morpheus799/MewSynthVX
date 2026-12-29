@@ -1,11 +1,11 @@
 #!/bin/bash
 set -euo pipefail
-app="$HOME/.local/lib/rynthvx"
+app="$HOME/.local/lib/mewsynthvx"
 plugins="$HOME/.vst3"
 mode=${1:-}
 if [[ -z $mode ]]; then
     if command -v zenity >/dev/null && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
-        choice=$(zenity --list --checklist --title="Install RynthVX" --text="Select components for this user" --column=Install --column=Component TRUE Standalone TRUE VST3) || exit 0
+        choice=$(zenity --list --checklist --title="Install MewSynthVX" --text="Select components for this user" --column=Install --column=Component TRUE Standalone TRUE VST3) || exit 0
         case "$choice" in
             Standalone) mode=--standalone ;;
             VST3) mode=--vst3 ;;
@@ -13,7 +13,7 @@ if [[ -z $mode ]]; then
             *) exit 0 ;;
         esac
     else
-        read -rp 'Install RynthVX [1] Standalone [2] VST3 [3] Both: ' choice
+        read -rp 'Install MewSynthVX [1] Standalone [2] VST3 [3] Both: ' choice
         case "$choice" in
             1) mode=--standalone ;;
             2) mode=--vst3 ;;
@@ -37,11 +37,11 @@ tail -n +"$start" "$0" | tar -xzf - -C "$stage"
 if [[ $mode != --vst3 ]]; then
     mkdir -p "$app" "$HOME/.local/bin" "$HOME/.local/share/applications"
     cp -R --remove-destination "$stage/standalone/." "$app/"
-    ln -sfn "$app/rynthvx" "$HOME/.local/bin/rynthvx"
-    cat > "$HOME/.local/share/applications/rynthvx.desktop" <<EOF
+    ln -sfn "$app/rynthvx" "$HOME/.local/bin/mewsynthvx"
+    cat > "$HOME/.local/share/applications/mewsynthvx.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=RynthVX
+Name=MewSynthVX
 Exec="$app/rynthvx" %f
 Icon=$app/app-icon.png
 Categories=AudioVideo;Audio;Music;
@@ -52,6 +52,6 @@ if [[ $mode != --standalone ]]; then
     mkdir -p "$plugins"
     cp -R --remove-destination "$stage/vst3/." "$plugins/"
 fi
-echo "RynthVX installed."
+echo "MewSynthVX installed."
 exit 0
 __ARCHIVE__

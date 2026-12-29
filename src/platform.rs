@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
 mod system;
+// Windows associations belong exclusively to the installer.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod file_association;
 #[cfg(target_os = "macos")]
 pub mod macos;

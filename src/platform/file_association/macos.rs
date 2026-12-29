@@ -1,13 +1,11 @@
 use super::{run, write_if_changed};
 use std::{
-    ffi::{CString, c_void},
+    ffi::c_void,
     path::Path,
     process::Command,
     ptr,
 };
 
-const BUNDLE_ID: &str = "io.github.rynthvx.project-launcher";
-const CONTENT_TYPE: &str = "io.github.rynthvx.project";
 const PLIST: &str = include_str!("macos.plist");
 
 pub(super) fn register(executable: &Path) -> Result<(), String> {
@@ -33,7 +31,7 @@ end open
 "#
     );
     let directory = crate::platform::settings_directory()?.join("file-association");
-    let bundle = directory.join("RynthVX.app");
+    let bundle = directory.join("MewSynthVX.app");
     let stamp = directory.join("registration");
     let identity = format!("{source}\n{PLIST}");
     if std::fs::read(&stamp).ok().as_deref() == Some(identity.as_bytes())
@@ -68,21 +66,11 @@ unsafe extern "C" {
         length: isize,
         is_directory: u8,
     ) -> *const c_void;
-    fn CFStringCreateWithCString(
-        allocator: *const c_void,
-        text: *const i8,
-        encoding: u32,
-    ) -> *const c_void;
     fn CFRelease(value: *const c_void);
 }
 #[link(name = "CoreServices", kind = "framework")]
 unsafe extern "C" {
     fn LSRegisterURL(url: *const c_void, update: u8) -> i32;
-    fn LSSetDefaultRoleHandlerForContentType(
-        content_type: *const c_void,
-        roles: u32,
-        bundle: *const c_void,
-    ) -> i32;
 }
 
 struct OwnedCf(*const c_void);
@@ -101,10 +89,6 @@ impl OwnedCf {
             Ok(Self(value))
         }
     }
-    fn string(text: &str) -> Result<Self, String> {
-        let text = CString::new(text).map_err(|error| error.to_string())?;
-        Self::checked(unsafe { CFStringCreateWithCString(ptr::null(), text.as_ptr(), 0x0800_0100) })
-    }
 }
 
 fn register_bundle(bundle: &Path) -> Result<(), String> {
@@ -115,16 +99,6 @@ fn register_bundle(bundle: &Path) -> Result<(), String> {
     let status = unsafe { LSRegisterURL(url.0, 1) };
     if status != 0 {
         return Err(format!("Launch Services registration failed ({status})"));
-    }
-    let content_type = OwnedCf::string(CONTENT_TYPE)?;
-    let bundle_id = OwnedCf::string(BUNDLE_ID)?;
-    // kLSRolesAll. Register both opening and editing of RVP documents.
-    let status =
-        unsafe { LSSetDefaultRoleHandlerForContentType(content_type.0, u32::MAX, bundle_id.0) };
-    if status != 0 {
-        return Err(format!(
-            "Could not set the default RVP application ({status})"
-        ));
     }
     Ok(())
 }
