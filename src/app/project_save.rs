@@ -19,7 +19,7 @@ impl App {
         self.commit_lyric();
         self.editor.finish();
 
-        let project = self.project_for_save();
+        let mut project = self.project_for_save();
         let current = self.path.as_deref().and_then(ProjectFormat::from_path)
             .filter(|format| format.can_save(&project) && !format.omits_tracks(&project));
         let target = if !save_as && current.is_some() {
@@ -42,6 +42,20 @@ impl App {
             Some(path)
         };
         let Some(path) = target else { return false };
+        if ProjectFormat::from_path(&path) == Some(ProjectFormat::Svp)
+            && let Some(version) = project
+                .extra
+                .get("rynthvSv1MigrationPending")
+                .and_then(|value| value.as_i64())
+        {
+            crate::storage::sv1_migration::apply_sv1_migration(
+                &mut project,
+                version as i32,
+                crate::storage::sv1_migration::Sv1MigrationOptions::default(),
+            );
+            crate::storage::sv1_migration::remember_decision(&mut project, true);
+            project.extra.remove("rynthvSv1MigrationPending");
+        }
 
         match storage::save(&path, &project) {
             Ok(()) => {

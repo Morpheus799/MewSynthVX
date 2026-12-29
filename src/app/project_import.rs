@@ -287,9 +287,8 @@ impl App {
                 Some(ui::sv1_migration::ConversionAction::ApplyChanges) => {
                     let source_version = imported.svp_source_version.unwrap_or(179);
                     apply_sv1_migration(&mut imported.project, source_version, options);
-                    if remember {
-                        rynthvx::storage::sv1_migration::remember_decision(&mut imported.project, true);
-                    }
+                    rynthvx::storage::sv1_migration::remember_decision(&mut imported.project, true);
+                    imported.project.extra.remove("rynthvSv1MigrationPending");
                     self.advance_project_import(
                         import.source,
                         import.mode,
