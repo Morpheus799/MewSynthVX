@@ -281,12 +281,16 @@ impl App {
             Phase::Sv1Migration {
                 mut imported,
                 saved_path,
-                mut options,
-                mut remember,
-            } => match ui::sv1_migration::dialog(ctx, &mut options, &mut remember) {
-                Some(ui::sv1_migration::ConversionAction::ApplyChanges) => {
+                options: _,
+                remember: _,
+            } => match ui::sv1_migration::dialog(ctx) {
+                Some(true) => {
                     let source_version = imported.svp_source_version.unwrap_or(179);
-                    apply_sv1_migration(&mut imported.project, source_version, options);
+                    apply_sv1_migration(
+                        &mut imported.project,
+                        source_version,
+                        Sv1MigrationOptions::default(),
+                    );
                     rynthvx::storage::sv1_migration::remember_decision(&mut imported.project, true);
                     imported.project.extra.remove("rynthvSv1MigrationPending");
                     self.advance_project_import(
@@ -299,21 +303,7 @@ impl App {
                         Step::Voices,
                     );
                 }
-                Some(ui::sv1_migration::ConversionAction::ImportWithoutChanges) => {
-                    if remember {
-                        rynthvx::storage::sv1_migration::remember_decision(&mut imported.project, false);
-                    }
-                    self.advance_project_import(
-                        import.source,
-                        import.mode,
-                        import.mark_imported_on_open,
-                        remember,
-                        imported,
-                        saved_path,
-                        Step::Voices,
-                    );
-                }
-                Some(ui::sv1_migration::ConversionAction::Cancel) => {
+                Some(false) => {
                     self.status.clear();
                 }
                 None => {
@@ -321,8 +311,8 @@ impl App {
                         phase: Phase::Sv1Migration {
                             imported,
                             saved_path,
-                            options,
-                            remember,
+                            options: Sv1MigrationOptions::default(),
+                            remember: false,
                         },
                         ..import
                     });
@@ -468,6 +458,8 @@ impl App {
         if needs_migration && handling == Sv1ProjectHandling::AlwaysMigrate {
             let source_version = imported.svp_source_version.unwrap_or(179);
             apply_sv1_migration(&mut imported.project, source_version, Sv1MigrationOptions::default());
+            rynthvx::storage::sv1_migration::remember_decision(&mut imported.project, true);
+            imported.project.extra.remove("rynthvSv1MigrationPending");
             modified_on_open = true;
         }
         let phase = if needs_migration && handling == Sv1ProjectHandling::AlwaysAsk {

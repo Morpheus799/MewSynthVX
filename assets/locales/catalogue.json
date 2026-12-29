@@ -3548,7 +3548,8 @@
     "Move Control Points Slowly": "Move Control Points Slowly",
     "Project Version": "Project Version",
     "This project uses version {version}, which is older than the latest version {latest}. This program can only save it in the newer version. Continue?": "This project uses version {version}, which is older than the latest version {latest}. This program can only save it in the newer version. Continue?",
-    "Do Not Ask Again": "Do Not Ask Again"
+    "Do Not Ask Again": "Do Not Ask Again",
+    "This old project will be converted to the new version. Do you want to import it?": "This old project will be converted to the new version. Do you want to import it?"
   },
   "locales": {
     "de-de": {
@@ -25720,7 +25721,8 @@
       "Move Control Points Slowly": "缓慢移动",
       "Project Version": "工程版本",
       "This project uses version {version}, which is older than the latest version {latest}. This program can only save it in the newer version. Continue?": "此工程使用的版本为 {version}，低于最新版本 {latest}。本程序只能以较新版本保存。是否继续？",
-      "Do Not Ask Again": "不再提示"
+      "Do Not Ask Again": "不再提示",
+      "This old project will be converted to the new version. Do you want to import it?": "此旧版工程将被转换为新版。是否导入？"
     },
     "zh-tw": {
       "Delete Voicebank...": "刪除聲庫...",
@@ -28195,7 +28197,8 @@
       "Move Control Points Slowly": "緩慢移動",
       "Project Version": "專案版本",
       "This project uses version {version}, which is older than the latest version {latest}. This program can only save it in the newer version. Continue?": "此專案使用的版本為 {version}，低於最新版本 {latest}。本程式只能以較新版本儲存。是否繼續？",
-      "Do Not Ask Again": "不再提示"
+      "Do Not Ask Again": "不再提示",
+      "This old project will be converted to the new version. Do you want to import it?": "此舊版專案將被轉換為新版。是否匯入？"
     },
     "en-us": {
       "Delete Voicebank...": "Delete Voicebank...",
