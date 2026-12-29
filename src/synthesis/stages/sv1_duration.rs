@@ -1,4 +1,5 @@
 mod configuration;
+mod g5d;
 mod encoding;
 mod frontend;
 mod postprocess;
@@ -6,6 +7,12 @@ mod postprocess;
 use crate::synthesis::voice::{PreparedTree, Result, VoiceError};
 
 use super::duration::{DurationPrediction, DurationRecord, DurationResult};
+
+pub(crate) use g5d::Sv1G5dDurationStage;
+
+pub(crate) fn is_g5d_duration(tree: &crate::synthesis::voice::PreparedTree) -> bool {
+    g5d::is_g5d(tree)
+}
 use configuration::Configuration;
 
 pub struct Sv1DurationStage<'a> {

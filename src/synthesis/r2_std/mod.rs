@@ -7,7 +7,7 @@ mod archive;
 mod bank;
 pub(crate) use archive::name_key;
 mod pitch_model;
-mod dds_pitch;
+pub(crate) mod dds_pitch;
 pub(crate) use pitch_model::{model_name, validate_companion, validate_root};
 pub(crate) use bank::{source_nyquist, valid_unit_models};
 pub(crate) use unit_cost::embedding_name;

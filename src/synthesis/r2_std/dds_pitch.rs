@@ -109,7 +109,7 @@ fn record(
     }
 }
 
-pub(super) struct Score {
+pub(crate) struct Score {
     pub notes: Vec<FrontendNote>,
     pub note_rows: Vec<usize>,
     pub phones: Vec<TimedPhone>,

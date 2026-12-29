@@ -1,5 +1,5 @@
 //! Flat 389870, 38a230 and 38c490. G5 has independent phone and note clocks.
-mod duration;
+pub(crate) mod duration;
 mod frontend;
 use super::super::{
     dds_pitch::{Score, score},

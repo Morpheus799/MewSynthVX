@@ -62,14 +62,30 @@ pub(super) fn prepare_acoustics_with_host(
                     "SV1 duration does not accept an identity condition",
                 ));
             }
-            let native = Sv1DurationStage::prepare(voice.model("duration")?)?
-                .predict_explicit_with_scales(&phrase.records, phrase.sv1_controls.as_ref().map(|controls| controls.duration_scales.as_slice()))?;
-            if native.record_seconds.len() != prepared_phrase.notes.len() {
-                return Err(VoiceError::new(
-                    "SV1 derived note durations differ from the phrase",
-                ));
+            let duration_tree = voice.model("duration")?;
+            if crate::synthesis::stages::sv1_duration::is_g5d_duration(duration_tree) {
+                let (result, record_seconds) =
+                    crate::synthesis::stages::sv1_duration::Sv1G5dDurationStage::prepare(duration_tree)?
+                        .predict(&phrase.records)?;
+                if record_seconds.len() != prepared_phrase.notes.len() {
+                    return Err(VoiceError::new(
+                        "SV1 derived note durations differ from the phrase",
+                    ));
+                }
+                result
+            } else {
+                let native = Sv1DurationStage::prepare(duration_tree)?
+                    .predict_explicit_with_scales(
+                        &phrase.records,
+                        phrase.sv1_controls.as_ref().map(|controls| controls.duration_scales.as_slice()),
+                    )?;
+                if native.record_seconds.len() != prepared_phrase.notes.len() {
+                    return Err(VoiceError::new(
+                        "SV1 derived note durations differ from the phrase",
+                    ));
+                }
+                native.result
             }
-            native.result
         }
         VoiceFamily::Sv2Compatible if !voice.uses_independent_timing() => CompatibleDurationStage::prepare(
             voice.model("duration")?,

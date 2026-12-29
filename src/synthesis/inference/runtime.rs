@@ -26,6 +26,14 @@ pub struct ModelRuntime<'a> {
     closed: HashSet<usize>,
 }
 
+// SV1 AI (DDS) model blocks that are not part of the typed module table.
+const BLOCK_CONV1D_TYPE_ID: [u8; 16] = [
+    0xe2, 0x15, 0xcd, 0x35, 0x7d, 0x9e, 0x85, 0x7e, 0xf1, 0xac, 0xdb, 0x2d, 0xc2, 0xce, 0xd9, 0xda,
+];
+const RESIDUAL_TYPE_ID: [u8; 16] = [
+    0xe0, 0xc6, 0xa9, 0xd3, 0xe0, 0xde, 0x5b, 0x57, 0xad, 0x3b, 0xe2, 0x62, 0x32, 0xe8, 0x06, 0xb0,
+];
+
 impl<'a> ModelRuntime<'a> {
     pub fn new(tree: &'a PreparedTree) -> Self {
         Self {
@@ -239,10 +247,34 @@ impl<'a> ModelRuntime<'a> {
                 return Err(VoiceError::new("Model data is not an executable operator"));
             }
             PreparedModule::Unsupported => {
-                return Err(VoiceError::new(format!(
-                    "Execution is not implemented for model node {index} type {:02x?}",
-                    node.type_id
-                )));
+                if node.type_id == BLOCK_CONV1D_TYPE_ID {
+                    let child = *node
+                        .children
+                        .first()
+                        .ok_or_else(|| VoiceError::new("Block convolution 1D has no program"))?;
+                    self.execute(child, input, flush)?
+                } else if node.type_id == RESIDUAL_TYPE_ID {
+                    if node.children.len() != 2 {
+                        return Err(VoiceError::new("Residual block requires two branches"));
+                    }
+                    let left = self.execute(node.children[0], input, flush)?;
+                    let right = self.execute(node.children[1], input, flush)?;
+                    if left.frames != right.frames || left.channels != right.channels {
+                        return Err(VoiceError::new("Residual block branches differ in shape"));
+                    }
+                    let values = left
+                        .values
+                        .iter()
+                        .zip(&right.values)
+                        .map(|(a, b)| a + b)
+                        .collect::<Vec<f32>>();
+                    Sequence::new(left.frames, left.channels, values)?
+                } else {
+                    return Err(VoiceError::new(format!(
+                        "Execution is not implemented for model node {index} type {:02x?}",
+                        node.type_id
+                    )));
+                }
             }
         };
         output.validate()?;

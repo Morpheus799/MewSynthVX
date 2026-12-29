@@ -3,7 +3,7 @@
 use super::{frontend::Symbols, *};
 use crate::synthesis::voice::resolve_alphabet;
 
-pub(super) fn validate(tree: &Tree) -> Result<()> {
+pub(crate) fn validate(tree: &Tree) -> Result<()> {
     let root = tree.node(tree.root_index()).map_err(error)?;
     let version = duration_version(root.type_id).ok_or(Error::Format("G5d root"))?;
     if root.children.len() != version + 2 {
@@ -16,7 +16,7 @@ pub(super) fn validate(tree: &Tree) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn predict(tree: &Tree, score: &Score) -> Result<Vec<f64>> {
+pub(crate) fn predict(tree: &Tree, score: &Score) -> Result<Vec<f64>> {
     let modules = &tree.node(tree.root_index()).map_err(error)?.children;
     let format = modules[0];
     let fields = &tree.node(format).map_err(error)?.children;
