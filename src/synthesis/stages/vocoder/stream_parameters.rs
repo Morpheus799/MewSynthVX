@@ -44,6 +44,15 @@ impl<'a> ParameterStream<'a> {
         }
         let positional = stage.positional.as_ref().map(|model| model.new_state());
         let runtime = ModelRuntime::new(stage.tree);
+        // The gain-network output holds two controls per harmonic factor; the
+        // factor count differs between NHNTV1 (6) and NHNTV2 (5) vocoders.
+        let harmonic_channels = super::gain_filter::GainFilter::prepare(
+            stage.tree,
+            stage.modules.coefficients,
+            stage.condition.frame_samples,
+            stage.condition.frame_seconds,
+        )?
+        .parameter_channels();
         Ok(Self {
             stage,
             runtime,
@@ -56,7 +65,7 @@ impl<'a> ParameterStream<'a> {
             logits: FrameQueue::new(1),
             normalized: FrameQueue::new(CHANNELS),
             spectra: std::array::from_fn(|_| FrameQueue::new(512)),
-            harmonic: FrameQueue::new(10),
+            harmonic: FrameQueue::new(harmonic_channels),
             excitation: VecDeque::new(),
             reference_shapes:VecDeque::new(),
             metadata: VecDeque::new(),
