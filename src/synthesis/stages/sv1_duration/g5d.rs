@@ -30,7 +30,14 @@ impl<'a> Sv1G5dDurationStage<'a> {
     pub(crate) fn predict(&self, records: &[DurationRecord]) -> Result<(DurationResult, Vec<f64>)> {
         let mut notes = Vec::with_capacity(records.len());
         let mut phones = Vec::new();
-        for (index, record) in records.iter().enumerate() {
+        let mut note_of_record = Vec::with_capacity(records.len());
+        for record in records.iter() {
+            if record.phones.is_empty() {
+                note_of_record.push(None);
+                continue;
+            }
+            let index = notes.len();
+            note_of_record.push(Some(index));
             notes.push(FrontendNote {
                 leading_gap_seconds: 0.0,
                 gap_prefix: Vec::new(),
@@ -73,6 +80,10 @@ impl<'a> Sv1G5dDurationStage<'a> {
         let mut record_seconds = Vec::with_capacity(records.len());
         let mut cursor = 0_usize;
         for (record_index, record) in records.iter().enumerate() {
+            if note_of_record.get(record_index).copied().flatten().is_none() {
+                record_seconds.push(record.note.duration_seconds);
+                continue;
+            }
             let mut total = 0.0_f64;
             for phone_index in 0..record.phones.len() {
                 let seconds = *values.get(cursor).ok_or_else(|| {

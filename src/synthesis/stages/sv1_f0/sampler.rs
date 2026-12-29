@@ -193,7 +193,10 @@ struct Configuration {
 impl Configuration {
     fn prepare(tree: &PreparedTree, index: usize) -> Result<Self> {
         let node = tree.node(index)?;
-        if node.type_id != F0_SAMPLER_TYPE_ID || node.children.len() != 9 {
+        if (node.type_id != F0_SAMPLER_TYPE_ID
+            && !crate::synthesis::voice::embedded::matches_tag(node.type_id, "_ddsf3c"))
+            || node.children.len() != 9
+        {
             return Err(VoiceError::new(
                 "Unsupported SV1 grouped pitch sampler topology",
             ));

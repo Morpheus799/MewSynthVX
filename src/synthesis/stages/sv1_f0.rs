@@ -85,7 +85,8 @@ impl<'a> Sv1F0Stage<'a> {
             return Err(VoiceError::new("Compatible DDS F0 controls must be finite"));
         }
         let root = tree.node(wrapper.children[0])?;
-        if root.type_id != F0_ROOT_TYPE_ID
+        if (root.type_id != F0_ROOT_TYPE_ID
+            && !crate::synthesis::voice::embedded::matches_tag(root.type_id, "_f0ds3b"))
             || root.children.len() != 5
             || !tree.payload(wrapper.children[0])?.is_empty()
         {
