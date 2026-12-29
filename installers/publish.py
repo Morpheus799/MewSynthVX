@@ -1,4 +1,4 @@
-"""Publish the four installers and the standalone Windows portable ZIP together."""
+"""Publish Windows x64 (installer and portable ZIP) and macOS arm64."""
 import hashlib
 import json
 import os
@@ -12,8 +12,6 @@ import zipfile
 repo = os.environ["GITHUB_REPOSITORY"]
 files = {
     "windows-2025": "MewSynthVX-windows-x86_64.exe",
-    "ubuntu-24.04": "MewSynthVX-linux-x86_64.run",
-    "macos-x86_64": "MewSynthVX-macos-x86_64.pkg",
     "macos-arm64": "MewSynthVX-macos-arm64.pkg",
 }
 
@@ -74,7 +72,7 @@ def main():
     for path in paths:
         with path.open("rb") as stream:
             header = stream.read(12)
-            expected = {".exe": b"MZ", ".pkg": b"xar!", ".run": b"#!/bin/bash", ".zip": b"PK\x03\x04"}
+            expected = {".exe": b"MZ", ".pkg": b"xar!", ".zip": b"PK\x03\x04"}
             require(header.startswith(expected[path.suffix]), f"Invalid installer {path}")
             stream.seek(0)
             digests[path.name] = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
@@ -90,8 +88,7 @@ def main():
         intro = ("On Windows, extract the portable ZIP to use the editor without file associations. "
                  "Choose the EXE installer to register the editor for .rvp files or install VST3 and ARA. "
                  "Close your DAW before updating plug-ins. "
-                 "Windows and macOS installers are unsigned. On Linux run "
-                 "`bash MewSynthVX-linux-x86_64.run`.\n\n")
+                 "The macOS package targets Apple silicon. Windows and macOS installers are unsigned.\n\n")
         if notes_file.is_file():
             body = notes_file.read_text(encoding="utf-8")
         else:

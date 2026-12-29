@@ -25,8 +25,9 @@ Choose a package from [MewSynthVX Releases](https://github.com/Morpheus799/MewSy
 | --- | --- | --- |
 | Windows x64 portable | `MewSynthVX-windows-x86_64-portable.zip` | Extract the entire ZIP and run `MewSynthVX.exe`. The portable editor registers no file associations and includes no plug-ins. |
 | Windows x64 installer | `MewSynthVX-windows-x86_64.exe` | Select the editor, plug-ins, or both. Installing the editor registers an Open With handler for `.rvp` and preserves existing defaults. Plug-ins go in `%CommonProgramFiles%\VST3`. |
-| macOS | `MewSynthVX-macos-arm64.pkg` or `MewSynthVX-macos-x86_64.pkg` | Choose the package for your processor and select Customize. Plug-ins go in `~/Library/Audio/Plug-Ins/VST3`. |
-| Linux x64 | `MewSynthVX-linux-x86_64.run` | Run `bash MewSynthVX-linux-x86_64.run`. Plug-ins go in `~/.vst3` and require an X11-compatible host. |
+| macOS (Apple silicon) | `MewSynthVX-macos-arm64.pkg` | Select Customize to choose components. Plug-ins go in `~/Library/Audio/Plug-Ins/VST3`. |
+
+Linux x64 and Intel Mac packages remain available in [v1.5.0-mew](https://github.com/Morpheus799/MewSynthVX/releases/tag/v1.5.0-mew). For newer versions, build from source using the [Linux](#linux) or [macOS](#macos) instructions below. Linux plug-ins require an X11-compatible host.
 
 Windows and macOS installers are unsigned. The desktop app checks this repository for updates every 24 hours. You can also use **Help → Check for Updates**. The installed editor verifies the installer's SHA-256 digest before updating and restarting. For portable updates, download the new ZIP, close the editor and extract the full archive. Both Windows editions use the user profile directories below.
 

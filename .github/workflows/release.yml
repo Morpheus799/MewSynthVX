@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       source_run:
-        description: Publish an existing successful four-platform master build by run ID (otherwise just build)
+        description: Publish a successful master build containing Windows x64 and macOS arm64 by run ID
         type: string
         required: false
       platform:
-        description: Platform to package
+        description: Select all for Windows x64 and macOS arm64, or select one platform to build individually
         type: choice
         default: all
         options: [all, ubuntu-24.04, windows-2025, macos-arm64, macos-x86_64]
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((!inputs.platform || inputs.platform == 'all') && '["macos-arm64","ubuntu-24.04","windows-2025","macos-x86_64"]' || format('["{0}"]', inputs.platform)) }}
+        os: ${{ fromJSON((!inputs.platform || inputs.platform == 'all') && '["macos-arm64","windows-2025"]' || format('["{0}"]', inputs.platform)) }}
     runs-on: ${{ startsWith(matrix.os, 'macos-') && 'macos-26-intel' || matrix.os }}
     steps:
       - uses: actions/checkout@v4

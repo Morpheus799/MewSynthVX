@@ -25,8 +25,9 @@ MewSynthVX 是一款用 Rust 与 egui 构建的歌声与乐器合成编辑器，
 | --- | --- | --- |
 | Windows x64 便携版 | `MewSynthVX-windows-x86_64-portable.zip` | 完整解压后启动 `MewSynthVX.exe`。仅含独立编辑器，不注册文件关联 |
 | Windows x64 安装版 | `MewSynthVX-windows-x86_64.exe` | 可选编辑器和插件。安装编辑器时注册 `.rvp` 打开方式，保留已有默认应用。插件安装到 `%CommonProgramFiles%\VST3` |
-| macOS | `MewSynthVX-macos-arm64.pkg` 或 `MewSynthVX-macos-x86_64.pkg` | 按处理器选择安装包，在“自定”中选择组件。插件位于 `~/Library/Audio/Plug-Ins/VST3` |
-| Linux x64 | `MewSynthVX-linux-x86_64.run` | 运行 `bash MewSynthVX-linux-x86_64.run`。插件位于 `~/.vst3`，需要支持 X11 的宿主 |
+| macOS（Apple 芯片） | `MewSynthVX-macos-arm64.pkg` | 在“自定”中选择组件。插件位于 `~/Library/Audio/Plug-Ins/VST3` |
+
+Linux x64 和 Intel Mac 安装包仍可从 [v1.5.0-mew](https://github.com/Morpheus799/MewSynthVX/releases/tag/v1.5.0-mew) 下载。后续版本请按下方的 [Linux](#linux) 或 [macOS](#macos) 说明自行编译。Linux 插件需要支持 X11 的宿主。
 
 Windows 和 macOS 安装包没有开发者签名。独立编辑器每 24 小时检查一次更新，也可使用 **帮助 → 检查更新**。安装版会校验安装包的 SHA-256，再执行更新并重启。便携版请下载新 ZIP，关闭编辑器后完整解压。便携版和安装版都使用下方的用户配置目录。
 
