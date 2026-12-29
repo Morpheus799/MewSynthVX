@@ -1,25 +1,6 @@
 use super::App;
 use crate::{i18n::t, storage::{self, ProjectFormat}, ui};
 use std::path::{Path, PathBuf};
-use eframe::egui::Context;
-
-/// Pending "update project structure?" question raised by a save.
-pub(crate) struct StructurePrompt {
-    pub path: PathBuf,
-    pub old_version: i32,
-    pub remember: bool,
-}
-
-fn existing_svp_version(path: &Path) -> Option<i32> {
-    let bytes = std::fs::read(path).ok()?;
-    let head = &bytes[..bytes.len().min(4096)];
-    let text = std::str::from_utf8(head).ok()?;
-    let at = text.find("\"version\"")?;
-    let rest = &text[at + "\"version\"".len()..];
-    let rest = rest.trim_start().strip_prefix(':')?.trim_start();
-    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-    digits.parse::<i32>().ok()
-}
 
 impl App {
     pub fn can_save_project_as(&self) -> bool {
@@ -62,26 +43,7 @@ impl App {
         };
         let Some(path) = target else { return false };
 
-        if !self.save_structure_quiet
-            && ProjectFormat::from_path(&path) == Some(ProjectFormat::Svp)
-            && let Some(old_version) = existing_svp_version(&path)
-            && old_version < crate::model::SVP_VERSION
-        {
-            self.save_structure_prompt = Some(StructurePrompt { path, old_version, remember: false });
-            return false;
-        }
-        self.commit_save(path, None)
-    }
-
-    /// Writes the project. `keep_version` (when given) writes an older SVP
-    /// structure version instead of the current one.
-    fn commit_save(&mut self, path: PathBuf, keep_version: Option<i32>) -> bool {
-        let project = self.project_for_save();
-        let result = match keep_version {
-            Some(version) => storage::save_with_svp_version(&path, &project, Some(version)),
-            None => storage::save(&path, &project),
-        };
-        match result {
+        match storage::save(&path, &project) {
             Ok(()) => {
                 let omits_tracks = ProjectFormat::from_path(&path)
                     .is_some_and(|format| format.omits_tracks(&project));
@@ -97,27 +59,6 @@ impl App {
                 self.error = Some(error);
                 false
             }
-        }
-    }
-
-    pub(super) fn save_structure_dialog(&mut self, ctx: &egui::Context) {
-        let Some(mut prompt) = self.save_structure_prompt.take() else { return };
-        match crate::ui::save_structure::dialog(
-            ctx,
-            prompt.old_version,
-            crate::model::SVP_VERSION,
-            &mut prompt.remember,
-        ) {
-            Some(crate::ui::save_structure::StructureAction::Update) => {
-                if prompt.remember { self.save_structure_quiet = true; }
-                self.commit_save(prompt.path, None);
-            }
-            Some(crate::ui::save_structure::StructureAction::Keep) => {
-                if prompt.remember { self.save_structure_quiet = true; }
-                self.commit_save(prompt.path, Some(prompt.old_version));
-            }
-            Some(crate::ui::save_structure::StructureAction::Cancel) => {}
-            None => self.save_structure_prompt = Some(prompt),
         }
     }
 

@@ -105,8 +105,6 @@ pub struct App {
     pub extract_notes: Option<instrumental::ExtractNotesState>,
     pub midi_import: Option<MidiImport>,
     project_import: Option<project_import::Import>,
-    save_structure_prompt: Option<project_save::StructurePrompt>,
-    save_structure_quiet: bool,
     vocal_export: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
     dropped_project: Option<PathBuf>,
     pub rename: Option<ui::rename::Rename>,
@@ -316,8 +314,6 @@ impl App {
             extract_notes: None,
             midi_import: None,
             project_import: None,
-            save_structure_prompt: None,
-            save_structure_quiet: false,
             vocal_export: None,
             dropped_project:None,
             rename: None,
@@ -569,7 +565,6 @@ impl App {
         self.plugin_dialogs(ctx);
         self.dropped_project_dialog(ctx);
         self.project_import_dialogs(ctx);
-        self.save_structure_dialog(ctx);
         if let Some(action) = self.pending.clone() {
             let title=match &action {FileAction::New=>crate::i18n::t("New..."),FileAction::Open|FileAction::OpenPath(_)=>crate::i18n::t("Open..."),FileAction::ImportMidi=>crate::i18n::t("Import..."),FileAction::Close=>crate::i18n::t("Quit...")};
             match ui::prompt::unsaved(ctx,title) {
