@@ -1,4 +1,4 @@
-//! RynthVX's own install folders inside its data folder. They are scanned alongside the
+//! MewSynthVX's own install folders inside its data folder. They are scanned alongside the
 //! voice and instrument folders the user configures.
 
 use std::path::PathBuf;
@@ -45,7 +45,7 @@ pub fn root() -> Result<PathBuf, String> {
     crate::platform::config_directory().map(|directory| directory.join("Library"))
 }
 
-/// RynthVX's single default voices folder (`Library/Voices`), created on demand.
+/// MewSynthVX's single default voices folder (`Library/Voices`), created on demand.
 pub fn voices_root() -> Result<PathBuf, String> {
     let path = root()?.join("Voices");
     std::fs::create_dir_all(&path)
@@ -53,12 +53,12 @@ pub fn voices_root() -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// RynthVX's phoneme data folder (`Library/Phonemes`), which may not exist yet.
+/// MewSynthVX's phoneme data folder (`Library/Phonemes`), which may not exist yet.
 pub fn phonemes_folder() -> Result<PathBuf, String> {
     root().map(|root| root.join("Phonemes"))
 }
 
-/// RynthVX's phoneme data folder (`Library/Phonemes`), created on demand.
+/// MewSynthVX's phoneme data folder (`Library/Phonemes`), created on demand.
 pub fn phonemes_root() -> Result<PathBuf, String> {
     let path = phonemes_folder()?;
     std::fs::create_dir_all(&path)
@@ -74,7 +74,7 @@ pub fn pronunciation_models_root() -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// Where RynthVX keeps its room model pack (`Library/rooms.drirpack`).
+/// Where MewSynthVX keeps its room model pack (`Library/rooms.drirpack`).
 pub fn room_pack() -> Result<PathBuf, String> {
     root().map(|root| root.join("rooms.drirpack"))
 }

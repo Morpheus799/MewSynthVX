@@ -145,7 +145,7 @@ impl Icon {
             Self::InterpolationCubic => Image::new(include_image!("../../assets/icons/interpolation-cubic.svg")),
             Self::Swap => Image::new(include_image!("../../assets/icons/swap.svg")),
             Self::Phonemes => Image::new(include_image!("../../assets/icons/phonemes.svg")),
-            Self::Brand => Image::new(include_image!("../../assets/icons/brand.svg")),
+            Self::Brand => Image::new(include_image!("../../assets/branding/app-icon.svg")),
         }
     }
     pub fn paint(self, ui: &Ui, rect: Rect, tint: Color32) {

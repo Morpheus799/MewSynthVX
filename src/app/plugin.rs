@@ -215,7 +215,7 @@ impl App {
         let title = crate::i18n::t("Save to External File");
         let mut dialog = rfd::FileDialog::new()
             .set_title(title)
-            .add_filter("RynthVX Project (*.rvp)", &["rvp"])
+            .add_filter("MewSynthVX Project (*.rvp)", &["rvp"])
             .set_file_name(&initial_name);
         if let Some(parent) = initial_dir {
             dialog = dialog.set_directory(parent);
@@ -403,7 +403,7 @@ impl App {
                 Some(true) => {
                     if let Some(picked) = rfd::FileDialog::new()
                         .set_title(crate::i18n::t("Relocate Project File"))
-                        .add_filter("RynthVX Project (*.rvp)", &["rvp"])
+                        .add_filter("MewSynthVX Project (*.rvp)", &["rvp"])
                         .pick_file()
                     {
                         self.missing_external_project = None;
@@ -487,7 +487,7 @@ impl App {
                     let status_text = match &status {
                         AraBridgeUiStatus::Disabled => crate::i18n::t("Disabled").to_owned(),
                         AraBridgeUiStatus::Searching => {
-                            crate::i18n::t("Searching for RynthVX ARA plugin on localhost...").to_owned()
+                            crate::i18n::t("Searching for MewSynthVX ARA plugin on localhost...").to_owned()
                         }
                         AraBridgeUiStatus::Incomplete { reason } => {
                             crate::lformat!("Incomplete ARA Bridge: {reason}")
@@ -522,7 +522,7 @@ impl App {
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new(crate::i18n::t(
-                            "Insert RynthVX ARA on a DAW audio track to share host tempo, timeline and transport with this instrument.",
+                            "Insert MewSynthVX ARA on a DAW audio track to share host tempo, timeline and transport with this instrument.",
                         ))
                         .small()
                         .weak(),

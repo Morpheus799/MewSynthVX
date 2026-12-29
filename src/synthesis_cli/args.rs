@@ -3,7 +3,7 @@ use std::{ffi::OsString, path::PathBuf};
 
 use super::context::ContextImport;
 
-pub const HELP: &str = r#"RynthVX synthesis tools
+pub const HELP: &str = r#"MewSynthVX synthesis tools
 
   rynthvx-synth render-score --input SCORE.json --wav OUTPUT.wav [OPTIONS]
   rynthvx-synth inspect-voice [OPTIONS]
@@ -17,17 +17,17 @@ pub const HELP: &str = r#"RynthVX synthesis tools
   rynthvx-synth resolve-phone --file INDEX --tree INDEX --language NAME --phone TOKEN [OPTIONS]
 
 OPTIONS: --voice PATH --output REPORT.json
-Omitting --voice uses the voice selected in the saved RynthVX synthesis settings.
+Omitting --voice uses the voice selected in the saved MewSynthVX synthesis settings.
 --voice names an exact SV2 revision directory or an original SV1 .nofs file.
 A native SV1 voice directory with a single .nofs file is also accepted.
 import-context saves a model condition for the selected SV2 or SV2-compatible
-voice. Provide exactly one source: --context-file reads a RynthVX context file;
+voice. Provide exactly one source: --context-file reads a MewSynthVX context file;
 --identity accepts a decimal or 0x-prefixed hexadecimal U64. Both work on all
 supported platforms. --process-id reads an already-running supported SV2 online
 session on Windows x64. --session-file reads an explicitly supplied SV2 session
 file on Windows x64 without requiring a running editor. A file path is required;
 no default directory is searched. Contexts are imported only on request; loading
-a voice reads only the saved RynthVX context. Native SV1 voices do not need model
+a voice reads only the saved MewSynthVX context. Native SV1 voices do not need model
 contexts.
 --session-key U64 retries exhausted session decryption only (decimal or 0x hex).
 This is not --duration-identity; it is never saved or printed.

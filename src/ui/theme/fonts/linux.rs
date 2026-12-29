@@ -1,7 +1,7 @@
 use eframe::egui::FontDefinitions;
 use std::{path::PathBuf, process::Command};
 
-const INSTALL_HINT: &str = "Install fontconfig and a sans-serif font (for example fonts-noto-cjk), then restart RynthVX.";
+const INSTALL_HINT: &str = "Install fontconfig and a sans-serif font (for example fonts-noto-cjk), then restart MewSynthVX.";
 
 pub(super) fn load(fonts: &mut FontDefinitions, language: &str) -> Result<Vec<String>, String> {
     let primary = query(language, false)?;

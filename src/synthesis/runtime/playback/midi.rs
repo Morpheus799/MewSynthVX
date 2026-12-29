@@ -14,7 +14,7 @@ use std::{
 
 const NO_NOTE: u8 = u8::MAX;
 
-const CLIENT: &str = "RynthV";
+const CLIENT: &str = "MewSynthVX";
 
 /// Names of the MIDI input ports currently connected.
 pub fn ports() -> Result<Vec<String>, String> {

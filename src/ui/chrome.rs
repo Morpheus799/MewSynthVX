@@ -145,7 +145,7 @@ pub fn menus(app: &mut App, ui: &mut Ui) {
                 if item(ui, crate::i18n::t("Check for Updates"), "", true) {
                     app.updater.check(&ctx, true);
                 }
-                if item(ui, crate::i18n::t("About RynthVX"), "", true) {
+                if item(ui, crate::i18n::t("About MewSynthVX"), "", true) {
                     app.about = true;
                 }
             });
@@ -178,7 +178,7 @@ pub fn menus(app: &mut App, ui: &mut Ui) {
                 if item(ui, crate::i18n::t("Check for Updates"), "", true) {
                     app.updater.check(&ctx, true);
                 }
-                if item(ui, crate::i18n::t("About RynthVX"), "", true) {
+                if item(ui, crate::i18n::t("About MewSynthVX"), "", true) {
                     app.about = true;
                 }
             });

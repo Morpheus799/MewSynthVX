@@ -9,8 +9,8 @@ use std::{
 };
 use tempfile::TempDir;
 
-pub const REPO: &str = "https://github.com/ItsPoofy/rynthvx/releases";
-const LATEST: &str = "https://api.github.com/repos/ItsPoofy/rynthvx/releases/latest";
+pub const REPO: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
+const LATEST: &str = "https://api.github.com/repos/Morpheus799/MewSynthVX/releases/latest";
 #[cfg(windows)]
 pub const FILE: &str = "RynthVX-windows-x86_64.exe";
 #[cfg(target_os = "linux")]
@@ -73,7 +73,7 @@ fn fetch(url: &str, path: &Path, limit: u64, timeout: u32) -> Result<(), String>
             "--max-filesize",
             &limit.to_string(),
             "--user-agent",
-            concat!("RynthVX/", env!("CARGO_PKG_VERSION")),
+            concat!("MewSynthVX/", env!("CARGO_PKG_VERSION")),
             "--output",
         ])
         .arg(path)
@@ -135,7 +135,7 @@ pub fn latest() -> Result<Option<Update>, String> {
 impl Update {
     pub fn download(self) -> Result<TempDir, String> {
         let dir = tempfile::Builder::new()
-            .prefix("rynthvx-update-")
+            .prefix("mewsynthvx-update-")
             .tempdir()
             .map_err(|e| e.to_string())?;
         let path = dir.path().join(FILE);

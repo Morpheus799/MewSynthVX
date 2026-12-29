@@ -100,7 +100,7 @@ impl Updater {
                     ctx.request_repaint();
                 }
             }
-            Ok(Event::Checked(None)) => self.message = Some(t("RynthVX is up to date.").into()),
+            Ok(Event::Checked(None)) => self.message = Some(t("MewSynthVX is up to date.").into()),
             Err(error) => self.message = Some(error),
             Ok(Event::Downloaded(dir, in_use)) => {
                 self.waiting_for_host = in_use;
@@ -194,17 +194,17 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
             ui.add_space(10.);
             if updater.waiting_for_host {
                 ui.label(t(
-                    "The RynthVX plug-in is in use. Close its host, then try again.",
+                    "The MewSynthVX plug-in is in use. Close its host, then try again.",
                 ));
                 ui.horizontal(|ui| {
                     retry = ui.button(t("Try again")).clicked();
                     dismiss = ui.button(t("Cancel")).clicked();
                 });
             } else if let Some(update) = &updater.offer {
-                ui.strong(format!("RynthVX {}", update.version));
+                ui.strong(format!("MewSynthVX {}", update.version));
                 let reinstall = update.version.to_string() == env!("CARGO_PKG_VERSION");
                 if reinstall {
-                    ui.label(t("RynthVX is up to date."));
+                    ui.label(t("MewSynthVX is up to date."));
                 }
                 let url = format!("{}/tag/v{}", release::REPO, update.version);
                 if ui.link(t("Release notes")).clicked() {
@@ -234,7 +234,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                     });
                 if plugin {
                     ui.label(t(
-                        "The RynthVX plug-in is in use. Close its host before installing.",
+                        "The MewSynthVX plug-in is in use. Close its host before installing.",
                     ));
                 }
                 ui.add_space(8.);

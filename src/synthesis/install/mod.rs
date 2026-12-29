@@ -1,4 +1,4 @@
-//! Installs dropped voice and instrument banks into RynthVX's library folders.
+//! Installs dropped voice and instrument banks into MewSynthVX's library folders.
 //!
 //! Voice-local duration DNNI files are retained. A compatible shared duration model
 //! is copied into DNNI banks that need one.
@@ -27,7 +27,7 @@ pub fn install(path: &Path) -> Result<Installed, String> {
         _ if path.is_dir() => install_folder(path),
         Some("sfpk" | "svpk") => package::install_archive(path),
         Some("dnni") => models::install_file(path),
-        _ => Err(crate::lformat!("{} is not a voice package or model RynthVX can install.", file_name(path))),
+        _ => Err(crate::lformat!("{} is not a voice package or model MewSynthVX can install.", file_name(path))),
     }
 }
 

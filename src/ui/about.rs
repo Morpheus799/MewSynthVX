@@ -5,7 +5,7 @@ use crate::{
 use eframe::egui::{text::LayoutJob, *};
 use std::sync::OnceLock;
 
-const WORDMARK_ACCENT: Color32 = Color32::from_rgb(255, 141, 134);
+const WORDMARK_ACCENT: Color32 = Color32::from_rgb(52, 188, 182);
 
 struct SystemInfo {
     os: String,
@@ -35,6 +35,8 @@ pub fn dialog(app: &mut App, ctx: &Context) {
             ui.painter().hline(line.x_range(), line.center().y, Stroke::new(1.0, DIVIDER()));
             ui.add_space(12.0);
             details(ui);
+            ui.add_space(12.0);
+            ui.hyperlink_to("GitHub · Morpheus799/MewSynthVX", env!("CARGO_PKG_REPOSITORY"));
         });
     if modal.should_close() {
         app.about = false;
@@ -49,7 +51,7 @@ fn header(ui: &mut Ui) {
         let font = section_title_font();
         let font = FontId::new(26.0, font.family);
         let mut wordmark = LayoutJob::default();
-        wordmark.append("Rynth", 0.0, TextFormat::simple(font.clone(), TEXT()));
+        wordmark.append("MewSynth", 0.0, TextFormat::simple(font.clone(), TEXT()));
         wordmark.append("VX", 0.0, TextFormat::simple(font, WORDMARK_ACCENT));
         ui.add(Label::new(wordmark).selectable(false));
         ui.add_space(4.0);

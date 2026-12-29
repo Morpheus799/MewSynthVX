@@ -75,7 +75,7 @@ fn read_project(path: &Path, vocals_only: bool) -> Result<Imported, String> {
 impl Imported {
     pub fn extract(&mut self, destination: &Path) -> Result<PathBuf, String> {
         let folder = tempfile::Builder::new()
-            .prefix("RynthVX-import-")
+            .prefix("MewSynthVX-import-")
             .tempdir_in(destination)
             .map_err(|e| e.to_string())?;
         let paths = archive::extract(&self.source, &self.assets, folder.path())?;

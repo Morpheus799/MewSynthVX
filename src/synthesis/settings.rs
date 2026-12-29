@@ -137,7 +137,7 @@ impl SynthesisSettings {
         .chain(self.voice_sources.iter().map(|path|("",path.as_path())))
     }
 
-    /// Every voice root to scan: RynthVX's default voices folder plus user-added folders.
+    /// Every voice root to scan: MewSynthVX's default voices folder plus user-added folders.
     pub fn scan_roots(&self) -> Vec<(&'static str, PathBuf)> {
         let mut roots = Vec::new();
         if let Ok(default_root) = super::install::voices_root() {

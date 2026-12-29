@@ -1,4 +1,4 @@
-// RynthVX maps group offsets onto the STD duration and source-contour
+// MewSynthVX maps group offsets onto the STD duration and source-contour
 // controls after pronunciation has resolved the actual phone categories.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Consonants {
