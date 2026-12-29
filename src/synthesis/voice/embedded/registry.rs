@@ -34,6 +34,11 @@ pub(super) fn matches_alias(tag: &[u8], alias: u64) -> bool {
 }
 
 pub(super) fn resolve(alias: u64) -> [u8; 16] {
+    // `_nhntv1` is the same `nhv::pipeline_nhnt` class as `_nhntv2`; its 14-byte
+    // payload simply omits the trailing scalar that SV1 defaults to 1.0.
+    if alias == 0x6dfb64909b040f88 {
+        return super::types::VOCODER_TYPE_ID;
+    }
     let entries = [
         common::ENTRIES,
         neural::ENTRIES,

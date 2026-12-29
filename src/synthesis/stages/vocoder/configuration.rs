@@ -19,9 +19,9 @@ pub struct Configuration {
 
 impl Configuration {
     pub fn parse(payload: &[u8]) -> Result<Self> {
-        if !matches!(payload.len(), 18 | 19) {
+        if !matches!(payload.len(), 14 | 18 | 19) {
             return Err(VoiceError::new(
-                "Vocoder root requires an 18-byte or 19-byte configuration",
+                "Vocoder root requires a 14-byte, 18-byte or 19-byte configuration",
             ));
         }
         let word = |at: usize| {
@@ -37,7 +37,11 @@ impl Configuration {
             noise_log_gain: f32::from_bits(word(8)),
             use_input_projection: payload[12] & 1 != 0,
             gate_postfilter_noise: payload[13] & 1 != 0,
-            trailing_scalar: f32::from_bits(word(14)),
+            trailing_scalar: if payload.len() >= 18 {
+                f32::from_bits(word(14))
+            } else {
+                1.0
+            },
             has_fast_postfilter: payload.get(18).is_some_and(|flag| flag & 1 != 0),
         };
         if config.bands == 0
