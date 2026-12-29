@@ -19,7 +19,7 @@ trap restart EXIT
 if [[ $(uname) == Darwin ]]; then
     vst="$HOME/Library/Audio/Plug-Ins/VST3"
     selected=0
-    if [[ -d "$vst/RynthVX Plugin.vst3" || -d "$vst/RynthVX ARA.vst3" ]]; then selected=1; fi
+    if [[ -d "$vst/MewSynthVX Plugin.vst3" || -d "$vst/MewSynthVX ARA.vst3" ]]; then selected=1; fi
     cat > "$RVX_DIR/choices.plist" <<EOF
 <plist version="1.0"><array><dict>
 <key>choiceIdentifier</key><string>vst3</string>

@@ -4,7 +4,7 @@ try {
     Wait-Process -Id $env:RVX_PID -ErrorAction SilentlyContinue
     $components = 'standalone'
     foreach ($vst in "$env:CommonProgramFiles\VST3", "$env:LOCALAPPDATA\Programs\Common\VST3") {
-        if ((Test-Path "$vst\RynthVX Plugin.vst3") -or (Test-Path "$vst\RynthVX ARA.vst3")) {
+        if ((Test-Path "$vst\MewSynthVX Plugin.vst3") -or (Test-Path "$vst\MewSynthVX ARA.vst3")) {
             $components += ',vst3'
             break
         }

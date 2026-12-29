@@ -14,20 +14,20 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-static FACTORY_ID_CSTR: &std::ffi::CStr = c"com.rynthv.ara.factory.v2";
+static FACTORY_ID_CSTR: &std::ffi::CStr = c"io.github.morpheus799.mewsynthvx.ara.factory.v2";
 static ARCHIVE_ID_CSTR: &std::ffi::CStr = c"com.rynthv.ara.archive.v2";
 static COMPAT_ARCHIVE_ID_CSTR: &std::ffi::CStr = c"com.rynthv.ara.archive.v1";
-static PLUGIN_NAME_CSTR: &std::ffi::CStr = c"RynthVX ARA";
-static VENDOR_NAME_CSTR: &std::ffi::CStr = c"RynthV";
-static INFO_URL_CSTR: &std::ffi::CStr = c"https://github.com/ItsPoofy/rynthvx";
+static PLUGIN_NAME_CSTR: &std::ffi::CStr = c"MewSynthVX ARA";
+static VENDOR_NAME_CSTR: &std::ffi::CStr = c"Morpheus799";
+static INFO_URL_CSTR: &std::ffi::CStr = c"https://github.com/Morpheus799/MewSynthVX";
 static VERSION_CSTR: &std::ffi::CStr = match std::ffi::CStr::from_bytes_with_nul(
     concat!(env!("CARGO_PKG_VERSION"), "\0").as_bytes(),
 ) {
     Ok(value) => value,
     Err(_) => panic!("invalid ARA version"),
 };
-static DEFAULT_ALGO_ID: &std::ffi::CStr = c"com.rynthv.ara.algorithm.vocal";
-static DEFAULT_ALGO_NAME: &std::ffi::CStr = c"RynthV Vocal & Pitch Analysis";
+static DEFAULT_ALGO_ID: &std::ffi::CStr = c"io.github.morpheus799.mewsynthvx.ara.algorithm.vocal";
+static DEFAULT_ALGO_NAME: &std::ffi::CStr = c"MewSynthVX Vocal & Pitch Analysis";
 
 struct SyncCompatIds([ARAPersistentID; 1]);
 unsafe impl Sync for SyncCompatIds {}

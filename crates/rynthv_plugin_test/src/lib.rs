@@ -6,8 +6,8 @@ pub fn locate_plugin_binary(stem: &str) -> std::path::PathBuf {
         .expect("target profile dir");
 
     let bundle_name = match stem {
-        "rynthv_plugin_vst3" => "RynthVX Plugin.vst3",
-        "rynthv_ara_vst3" => "RynthVX ARA.vst3",
+        "rynthv_plugin_vst3" => "MewSynthVX Plugin.vst3",
+        "rynthv_ara_vst3" => "MewSynthVX ARA.vst3",
         other => other,
     };
     let workspace_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

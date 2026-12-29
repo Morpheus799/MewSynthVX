@@ -24,7 +24,7 @@ if [[ -z $mode ]]; then
 fi
 if [[ $mode == --update ]]; then
     mode=--standalone
-    if [[ -d "$plugins/RynthVX Plugin.vst3" || -d "$plugins/RynthVX ARA.vst3" ]]; then mode=--both; fi
+    if [[ -d "$plugins/MewSynthVX Plugin.vst3" || -d "$plugins/MewSynthVX ARA.vst3" ]]; then mode=--both; fi
 fi
 case "$mode" in
     --standalone|--vst3|--both) ;;

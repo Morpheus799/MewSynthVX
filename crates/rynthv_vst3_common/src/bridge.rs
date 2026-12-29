@@ -17,8 +17,9 @@ use std::{
 
 /// Exact JUCE InterprocessConnection framing magic used by the ARA Bridge IPC protocol.
 pub const IPC_HEADER_MAGIC: u32 = 0xf2b4_9e2c;
-pub const IPC_PORT_START: u16 = 40219; // 0x9d1b
-pub const IPC_PORT_END: u16 = 40234; // 0x9d2a
+// Keep the MewSynthVX instrument and ARA pair separate from upstream instances.
+pub const IPC_PORT_START: u16 = 40235;
+pub const IPC_PORT_END: u16 = 40250;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

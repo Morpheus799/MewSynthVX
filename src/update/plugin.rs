@@ -3,7 +3,7 @@ pub(super) fn in_use() -> Result<bool, String> {
     use std::{os::windows::process::CommandExt, path::PathBuf, process::Command};
     let tasklist = PathBuf::from(std::env::var_os("SystemRoot").ok_or("Missing SystemRoot")?)
         .join("System32/tasklist.exe");
-    for module in ["RynthVX Plugin.vst3", "RynthVX ARA.vst3"] {
+    for module in ["MewSynthVX Plugin.vst3", "MewSynthVX ARA.vst3"] {
         let output = Command::new(&tasklist)
             .creation_flags(0x08000000)
             .args(["/m", module, "/fo", "csv", "/nh"])
@@ -37,7 +37,7 @@ pub(super) fn in_use() -> Result<bool, String> {
         };
         if String::from_utf8_lossy(&maps)
             .lines()
-            .any(|line| line.ends_with("/RynthVX Plugin.so") || line.ends_with("/RynthVX ARA.so"))
+            .any(|line| line.ends_with("/MewSynthVX Plugin.so") || line.ends_with("/MewSynthVX ARA.so"))
         {
             return Ok(true);
         }
@@ -55,7 +55,7 @@ pub(super) fn in_use() -> Result<bool, String> {
         return Err(String::from_utf8_lossy(&output.stderr).trim().into());
     }
     Ok(String::from_utf8_lossy(&output.stdout).lines().any(|line| {
-        line.ends_with("/Contents/MacOS/RynthVX Plugin")
-            || line.ends_with("/Contents/MacOS/RynthVX ARA")
+        line.ends_with("/Contents/MacOS/MewSynthVX Plugin")
+            || line.ends_with("/Contents/MacOS/MewSynthVX ARA")
     }))
 }

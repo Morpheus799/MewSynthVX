@@ -400,7 +400,7 @@ fn vst3_instrument_plugin_full_lifecycle() {
     let mut c0: PClassInfo2 = unsafe { std::mem::zeroed() };
     assert_eq!(unsafe { factory.getClassInfo2(0, &mut c0) }, kResultOk);
     assert_eq!(unsafe { read_cstr(c0.category.as_ptr()) }, "Audio Module Class");
-    assert_eq!(unsafe { read_cstr(c0.name.as_ptr()) }, "RynthVX Plugin");
+    assert_eq!(unsafe { read_cstr(c0.name.as_ptr()) }, "MewSynthVX Plugin");
     assert_eq!(unsafe { read_cstr(c0.subCategories.as_ptr()) }, "Instrument|Synth");
 
     let mut c2: PClassInfoW = unsafe { std::mem::zeroed() };
@@ -1011,7 +1011,7 @@ fn ara2_fx_plugin_and_bridge_full_lifecycle() {
 
     let mut c0: PClassInfo2 = unsafe { std::mem::zeroed() };
     assert_eq!(unsafe { factory.getClassInfo2(0, &mut c0) }, kResultOk);
-    assert_eq!(unsafe { read_cstr(c0.name.as_ptr()) }, "RynthVX ARA");
+    assert_eq!(unsafe { read_cstr(c0.name.as_ptr()) }, "MewSynthVX ARA");
     assert_eq!(unsafe { read_cstr(c0.subCategories.as_ptr()) }, "Fx|Tools");
 
     let mut c2: PClassInfo2 = unsafe { std::mem::zeroed() };

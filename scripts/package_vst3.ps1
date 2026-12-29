@@ -53,9 +53,9 @@ IconResource=$BundleName,0
   "Name": "$ModuleName",
   "Version": "$version",
   "Factory Info": {
-    "Vendor": "RynthV",
-    "URL": "https://github.com/ItsPoofy/rynthvx",
-    "E-Mail": "support@rynthv.local",
+    "Vendor": "Morpheus799",
+    "URL": "https://github.com/Morpheus799/MewSynthVX",
+    "E-Mail": "",
     "Flags": {
       "Unicode": true,
       "Classes Discardable": false,
@@ -72,27 +72,27 @@ IconResource=$BundleName,0
 $pluginClasses = @"
 [
     {
-      "CID": "52594E54485650318F1A4B2C90010001",
+      "CID": "4D455753485650318F1A4B2C90010001",
       "Category": "Audio Module Class",
-      "Name": "RynthVX Plugin",
-      "Vendor": "RynthV",
+      "Name": "MewSynthVX Plugin",
+      "Vendor": "Morpheus799",
       "Version": "$version",
       "SDKVersion": "VST 3.7.9",
       "Sub Categories": ["Instrument", "Synth"]
     },
     {
-      "CID": "52594E54485643318F1A4B2C90010002",
+      "CID": "4D455753485643318F1A4B2C90010002",
       "Category": "Component Controller Class",
-      "Name": "RynthVX Plugin Controller",
-      "Vendor": "RynthV",
+      "Name": "MewSynthVX Plugin Controller",
+      "Vendor": "Morpheus799",
       "Version": "$version",
       "SDKVersion": "VST 3.7.9"
     },
     {
-      "CID": "52594E5448564D318F1A4B2C90010003",
+      "CID": "4D45575348564D318F1A4B2C90010003",
       "Category": "Plugin Compatibility Class",
-      "Name": "RynthVX Plugin Compatibility",
-      "Vendor": "RynthV",
+      "Name": "MewSynthVX Plugin Compatibility",
+      "Vendor": "Morpheus799",
       "Version": "$version",
       "SDKVersion": "VST 3.7.9"
     }
@@ -102,40 +102,40 @@ $pluginClasses = @"
 $araClasses = @"
 [
     {
-      "CID": "52594E54485641319E2B5C3DA0010001",
+      "CID": "4D455753485641319E2B5C3DA0010001",
       "Category": "Audio Module Class",
-      "Name": "RynthVX ARA",
-      "Vendor": "RynthV",
+      "Name": "MewSynthVX ARA",
+      "Vendor": "Morpheus799",
       "Version": "$version",
       "SDKVersion": "VST 3.7.9",
       "Sub Categories": ["Fx", "Tools"]
     },
     {
-      "CID": "52594E54485641329E2B5C3DA0010002",
+      "CID": "4D455753485641329E2B5C3DA0010002",
       "Category": "Component Controller Class",
-      "Name": "RynthVX ARA Controller",
-      "Vendor": "RynthV",
+      "Name": "MewSynthVX ARA Controller",
+      "Vendor": "Morpheus799",
       "Version": "$version",
       "SDKVersion": "VST 3.7.9"
     },
     {
-      "CID": "52594E54485641339E2B5C3DA0010003",
+      "CID": "4D455753485641339E2B5C3DA0010003",
       "Category": "ARA Main Factory Class",
-      "Name": "RynthVX ARA Main Factory",
-      "Vendor": "RynthV",
+      "Name": "MewSynthVX ARA Main Factory",
+      "Vendor": "Morpheus799",
       "Version": "$version",
       "SDKVersion": "VST 3.7.9"
     },
     {
-      "CID": "52594E54485641349E2B5C3DA0010004",
+      "CID": "4D455753485641349E2B5C3DA0010004",
       "Category": "Plugin Compatibility Class",
-      "Name": "RynthVX ARA Compatibility",
-      "Vendor": "RynthV",
+      "Name": "MewSynthVX ARA Compatibility",
+      "Vendor": "Morpheus799",
       "Version": "$version",
       "SDKVersion": "VST 3.7.9"
     }
   ]
 "@
 
-Write-Bundle -DllName "rynthv_plugin_vst3.dll" -BundleName "RynthVX Plugin.vst3" -ModuleName "RynthVX Plugin" -FactoryClassesJson $pluginClasses
-Write-Bundle -DllName "rynthv_ara_vst3.dll" -BundleName "RynthVX ARA.vst3" -ModuleName "RynthVX ARA" -FactoryClassesJson $araClasses
+Write-Bundle -DllName "rynthv_plugin_vst3.dll" -BundleName "MewSynthVX Plugin.vst3" -ModuleName "MewSynthVX Plugin" -FactoryClassesJson $pluginClasses
+Write-Bundle -DllName "rynthv_ara_vst3.dll" -BundleName "MewSynthVX ARA.vst3" -ModuleName "MewSynthVX ARA" -FactoryClassesJson $araClasses

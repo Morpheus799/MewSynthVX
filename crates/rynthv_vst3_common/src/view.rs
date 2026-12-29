@@ -77,7 +77,7 @@ use windows::{
     core::{PCWSTR, w},
 };
 
-const WINDOW_CLASS_NAME: PCWSTR = w!("RynthVPluginHostWindowClass");
+const WINDOW_CLASS_NAME: PCWSTR = w!("MewSynthVXPluginHostWindowClass");
 const WM_APP_REPAINT: u32 = WM_APP + 0x21;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const REPAINT_TIMER_ID: usize = 1;
@@ -162,7 +162,7 @@ fn ensure_window_class() -> Result<isize, String> {
             };
             let atom = unsafe { RegisterClassExW(&wc) };
             if atom == 0 {
-                return Err("Failed to register RynthV plugin Win32 window class".into());
+                return Err("Failed to register MewSynthVX plugin Win32 window class".into());
             }
             Ok(hinst)
         })
@@ -900,7 +900,7 @@ impl PluginPlugView {
             CreateWindowExW(
                 Default::default(),
                 WINDOW_CLASS_NAME,
-                w!("RynthVX"),
+                w!("MewSynthVX"),
                 WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
                 0,
                 0,

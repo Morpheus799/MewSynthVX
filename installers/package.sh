@@ -60,8 +60,8 @@ else
     cp -R "$build/rynthvx" "$build/std-resources" assets/branding/app-icon.png LICENSE THIRD-PARTY-NOTICES.txt "$stage/standalone/"
 fi
 for type in plugin ara; do
-    name="RynthVX Plugin"
-    if [[ $type == ara ]]; then name="RynthVX ARA"; fi
+    name="MewSynthVX Plugin"
+    if [[ $type == ara ]]; then name="MewSynthVX ARA"; fi
     bundle="$plugins/$name.vst3"
     mkdir -p "$bundle/Contents/$bin" "$bundle/Contents/Resources"
     cp LICENSE THIRD-PARTY-NOTICES.txt "$bundle/Contents/Resources/"
