@@ -77,7 +77,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) -> Option<Action> {
 fn none_found(ui: &mut Ui, setup: &FirstRun) -> Option<Action> {
     ui.add(Label::new(t("MewSynthVX didn't find any official apps on this computer.")).wrap());
     ui.add_space(8.0);
-    warning_box(ui, t("MewSynthVX won't work properly without the official apps installed."));
+    warning_box(ui, t("Add your voice and instrument libraries in Settings when you are ready."));
     ui.add_space(14.0);
     ui.label(RichText::new(t("Installed them somewhere else?")).color(crate::ui::theme::TEXT()));
     ui.add_space(2.0);

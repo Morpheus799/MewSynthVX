@@ -36,6 +36,9 @@ function Write-Bundle {
 
     Copy-Item -LiteralPath (Join-Path $binDir "std-resources") -Destination $resDir -Recurse -Force
 
+    foreach ($notice in @('LICENSE', 'THIRD-PARTY-NOTICES.txt')) {
+        Copy-Item -LiteralPath (Join-Path $repoRoot $notice) -Destination $resDir -Force
+    }
     $targetVst3 = Join-Path $archDir $BundleName
     Copy-Item -Path $srcDll -Destination $targetVst3 -Force
 

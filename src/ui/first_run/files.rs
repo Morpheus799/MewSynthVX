@@ -19,13 +19,21 @@ struct Row {
 }
 
 pub(super) fn show(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    let files = app.first_run.as_ref()?.files;
+    let setup = app.first_run.as_ref()?;
+    if let Some(error) = &setup.phoneme_error {
+        ui.colored_label(WARNING, error);
+    }
+    let files = setup.files;
     let folder = |path: Result<PathBuf, String>| path.ok().map(|path| (path.clone(), path));
     let rows = [
         Row {
             name: "Phoneme data",
             found: files.phoneme_data.then(|| t("Found").to_owned()),
-            note: "Required for voices to work. Add the clf-data2 and clf-data folders.",
+            note: if setup.phoneme_error.is_some() {
+                "Required for voices to work. Add the clf-data2 and clf-data folders."
+            } else {
+                "Built-in phoneme tables are available. Some voices need additional files."
+            },
             place: folder(install::phonemes_folder()),
             button: "Add folder…",
             add: Action::AddPhonemeFolder,

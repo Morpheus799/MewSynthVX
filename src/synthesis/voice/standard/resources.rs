@@ -60,7 +60,8 @@ pub(super) fn resolve(bank: &Discovered) -> Result<StdResources> {
         .chain(settings.phoneme_sources.iter().cloned())
         .chain(crate::synthesis::install::phonemes_folder().ok())
         .chain(settings.scan_roots().into_iter().map(|(_, path)| path))
-        .chain(settings.r2_ai_flat_models.clone());
+        .chain(settings.r2_ai_flat_models.clone())
+        .chain(std::iter::once_with(crate::synthesis::install::prepare_bundled_phonemes).flatten());
     let pack = LanguagePack::find(roots, &bank.language, &bank.phoneset, bank.family)?;
     if let Some(expected) = bank.embedding_count {
         require(

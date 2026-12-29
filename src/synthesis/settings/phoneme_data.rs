@@ -218,13 +218,26 @@ impl SynthesisSettings {
                 return Some(candidate);
             }
         }
+        // The bundled text tables cannot substitute for a modern phoneme-table.tsv.
+        if !prefers_v2_data(version)
+            && let Ok(root) = crate::synthesis::install::prepare_bundled_phonemes()
+        {
+            let candidate = resolve_phoneme_directory(version, &root);
+            if has_phoneme_files(version, &candidate) {
+                return Some(candidate);
+            }
+        }
         self.phoneme_data.resolve(version)
     }
 
     pub fn require_phoneme_directory(&self, version: PhonemeVersion) -> Result<PathBuf, String> {
-        self.resolve_or_discover_phoneme_directory(version)
-            .filter(|p| p.is_dir())
-            .ok_or_else(|| format!("{}: {}", version.label(), crate::i18n::t("PHONEME_DATA_REQUIRED")))
+        if let Some(path) = self.resolve_or_discover_phoneme_directory(version).filter(|p| p.is_dir()) {
+            return Ok(path);
+        }
+        if !prefers_v2_data(version) {
+            crate::synthesis::install::prepare_bundled_phonemes()?;
+        }
+        Err(format!("{}: {}", version.label(), crate::i18n::t("PHONEME_DATA_REQUIRED")))
     }
 }
 

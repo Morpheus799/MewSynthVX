@@ -91,6 +91,7 @@ pub struct FirstRun {
     pub rejected_folder: Option<PathBuf>,
     pub duration_detection_errors: Vec<String>,
     pub files: ExtraFiles,
+    pub phoneme_error: Option<String>,
     job: Option<(Receiver<Copied>, Step)>,
 }
 
@@ -105,6 +106,7 @@ impl FirstRun {
             rejected_folder: None,
             duration_detection_errors: Vec::new(),
             files: ExtraFiles::default(),
+            phoneme_error: None,
             job: None,
         };
         for app in apps::detect() {
@@ -149,11 +151,14 @@ impl FirstRun {
     }
 
     fn refresh_files(&mut self, settings: &SynthesisSettings) {
+        let bundled = install::prepare_bundled_phonemes();
+        self.phoneme_error = bundled.as_ref().err().cloned();
         let phoneme_roots = settings
             .phoneme_sources
             .iter()
             .cloned()
             .chain(install::phonemes_folder().ok())
+            .chain(bundled.ok())
             .chain(settings.scan_roots().into_iter().map(|(_, root)| root));
         let phoneme_data = phoneme_roots.into_iter().any(|root| {
             DetectedPhonemeData::detect(&root)

@@ -15,10 +15,7 @@ pub(super) fn show(app: &App, ctx: &Context, confirm: Confirm) -> Option<Action>
     let (title, lines, footnote) = match confirm {
         Confirm::NoApps => (
             t("Continue without official apps?"),
-            vec![crate::lformat!(
-                "RynthVX won't work properly without the official apps. You can add them manually later in {}.",
-                settings_location("Resources")
-            )],
+            vec![t("Add your voice and instrument libraries in Settings when you are ready.").to_owned()],
             None,
         ),
         Confirm::MissingFiles => {
