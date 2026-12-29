@@ -198,6 +198,7 @@ impl SynthesisSettings {
     }
 
     pub fn resolve_or_discover_phoneme_directory(&self, version: PhonemeVersion) -> Option<PathBuf> {
+        crate::synthesis::install::prepare_bundled_phonemes();
         if let Some(configured) = self.phoneme_data.resolve(version)
             && has_phoneme_files(version, &configured)
         {

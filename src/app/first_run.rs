@@ -149,6 +149,7 @@ impl FirstRun {
     }
 
     fn refresh_files(&mut self, settings: &SynthesisSettings) {
+        crate::synthesis::install::prepare_bundled_phonemes();
         let phoneme_roots = settings
             .phoneme_sources
             .iter()

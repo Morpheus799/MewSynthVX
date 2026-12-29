@@ -3,6 +3,7 @@
 //! Voice-local duration DNNI files are retained. A compatible shared duration model
 //! is copied into DNNI banks that need one.
 
+mod bundled;
 mod folders;
 mod removal;
 pub use removal::{Product, library_roots};
@@ -11,6 +12,7 @@ mod package;
 pub mod apps;
 mod zip;
 
+pub use bundled::prepare_bundled_phonemes;
 pub use folders::{Kind, folder, phonemes_folder, phonemes_root, pronunciation_models_root, room_pack, root, voices_root};
 use std::path::{Path, PathBuf};
 
