@@ -48,6 +48,11 @@ pub(super) fn resolve(alias: u64) -> [u8; 16] {
         return *id;
     }
 
+    // `_nhntv1` is the same `nhv::pipeline_nhnt` class as `_nhntv2`; its 14-byte
+    // payload simply omits the trailing scalar that SV1 defaults to 1.0.
+    if matches_alias(b"_nhntv1", alias) {
+        return super::types::VOCODER_TYPE_ID;
+    }
     let mut id = [0; 16];
     id[..8].copy_from_slice(b"SV1UNKN\0");
     id[8..].copy_from_slice(&alias.to_le_bytes());

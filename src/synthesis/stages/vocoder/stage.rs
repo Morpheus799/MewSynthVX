@@ -30,8 +30,16 @@ impl VocoderProgram {
         let (config, modules, condition) = if compact {
             super::compact::prepare(tree, root)?
         } else {
-            let config = Configuration::parse(&tree.payload(root)?)?;
+            let payload = tree.payload(root)?;
+            let config = Configuration::parse(&payload)?;
             let modules = Modules::prepare(tree, root, config)?;
+            // The legacy NHNTV1 and NHNTV2 aliases share a root ID.
+            if payload.len() == 14
+                && (tree.node(root)?.type_id != crate::synthesis::voice::embedded::types::VOCODER_TYPE_ID
+                    || super::gain_filter::GainFilter::channels_for(tree, modules.coefficients)? != 12)
+            {
+                return Err(VoiceError::new("Unexpected short vocoder configuration"));
+            }
             let condition = VocoderCondition::prepare(tree, modules.conditions)?;
             (config, modules, condition)
         };

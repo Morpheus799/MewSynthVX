@@ -19,15 +19,7 @@ pub struct GainFilter {
 }
 
 impl GainFilter {
-
-    pub fn prepare(
-        tree: &PreparedTree,
-        factors_node: usize,
-        hop: usize,
-        frame_period: f32,
-    ) -> Result<Self> {
-        #[cfg(feature = "synth-profile")]
-        let _profile = crate::synthesis::profiling::span("vocoder.gain_filter.prepare");
+    fn factors(tree: &PreparedTree, factors_node: usize) -> Result<&Arc<[f32]>> {
         let TensorStorage::FloatVector { values: factors } = tree.tensor(factors_node)? else {
             return Err(VoiceError::new(
                 "Vocoder harmonic factors must be a float vector",
@@ -38,6 +30,22 @@ impl GainFilter {
                 "Vocoder harmonic factors are empty or non-finite",
             ));
         }
+        Ok(factors)
+    }
+
+    pub(super) fn channels_for(tree: &PreparedTree, factors_node: usize) -> Result<usize> {
+        Ok(Self::factors(tree, factors_node)?.len() * 2)
+    }
+
+    pub fn prepare(
+        tree: &PreparedTree,
+        factors_node: usize,
+        hop: usize,
+        frame_period: f32,
+    ) -> Result<Self> {
+        #[cfg(feature = "synth-profile")]
+        let _profile = crate::synthesis::profiling::span("vocoder.gain_filter.prepare");
+        let factors = Self::factors(tree, factors_node)?;
         if hop == 0
             || hop > i32::MAX as usize / 2
             || !frame_period.is_finite()
