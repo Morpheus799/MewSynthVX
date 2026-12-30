@@ -91,6 +91,15 @@ MewSynthVX manages its fallback tables in `Library/Phonemes/bundled-v1` under th
 
 Requires Rust 1.99.0, as specified in `rust-toolchain.toml`.
 
+For local development, run `cargo run --locked --profile fast`. This keeps the release optimization level, disables LTO and uses 16 code generation units per crate. Outputs go to `target/fast/`. Pass `-Profile fast` to the Windows packaging scripts or run `bash installers/package.sh fast` on macOS and Linux.
+
+### GitHub Actions
+
+Select **Run workflow** under **Build and release MewSynthVX**. Manual builds default to `fast`. Download the artifact prefixed with `fast-` for the packages and `cargo-timing.html`. The first build populates a separate cache for this profile.
+
+- `platform=all` builds Windows x64 and macOS arm64 in parallel. The Mac job prefers Apple silicon and tries Intel cross-compilation if the native job ends without an artifact. Choose `macos_runner=intel` to bypass a long native queue.
+- Version tags use the `release` profile with Thin LTO and one code generation unit. For manual publication, build `master` with `profile=release` and `platform=all`, then enter the successful run ID in `source_run` on a second dispatch. Build options are ignored when reusing artifacts.
+
 ### Windows
 
 Requires MSVC, the Windows SDK, and a graphics card that supports DirectX 12.
