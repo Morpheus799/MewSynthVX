@@ -41,6 +41,12 @@ def source():
             and run["head_branch"] == "master"
             and run["event"] == "workflow_dispatch"
             and run["conclusion"] == "success", "Expected a successful master build")
+    # Manual builds use separate artifact names. Never promote a fast run.
+    artifacts = api(f"actions/runs/{run_id}/artifacts?per_page=100")["artifacts"]
+    names = {item["name"] for item in artifacts if not item["expired"]}
+    require(not any(name.startswith("fast-") for name in names),
+            "Fast builds cannot be published. Select profile=release and platform=all.")
+    require(set(files) <= names, "Expected a complete release build for Windows and macOS arm64")
     sha = run["head_sha"]
     manifest = subprocess.check_output([
         "gh", "api", f"repos/{repo}/contents/Cargo.toml?ref={sha}",

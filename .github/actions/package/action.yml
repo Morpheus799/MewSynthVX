@@ -1,0 +1,102 @@
+name: Package MewSynthVX
+description: Compile the selected Cargo profile and upload platform packages
+inputs:
+  platform:
+    description: Target package name, independent of the host architecture
+    required: true
+  profile:
+    description: Cargo profile (fast or release)
+    required: true
+outputs:
+  artifact-id:
+    description: ID of the successful upload, including a retry
+    value: ${{ steps.retry.outputs.artifact-id || steps.upload.outputs.artifact-id }}
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libasound2-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxi-dev libfontconfig1-dev libssl-dev
+        sudo apt-get install -y gcc-mingw-w64-x86-64-posix
+        rustup target add x86_64-pc-windows-gnu
+    - shell: bash
+      run: rustup show
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        target=aarch64-apple-darwin
+        if [[ "$MATRIX_OS" == macos-x86_64 ]]; then target=x86_64-apple-darwin; fi
+        rustup target add "$target"
+        echo "CARGO_BUILD_TARGET=$target" >> "$GITHUB_ENV"
+      env:
+        MATRIX_OS: ${{ inputs.platform }}
+    - id: cache
+      uses: Swatinem/rust-cache@v2
+      with:
+        cache-on-failure: true
+        # Preserve existing release keys across jobs. rust-cache also hashes the host CPU and toolchain.
+        shared-key: ${{ inputs.platform }}-build${{ inputs.profile == 'fast' && '-fast' || '' }}
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: echo 'MACOSX_DEPLOYMENT_TARGET=11.0' >> "$GITHUB_ENV"
+    - name: Compile editor and plug-ins
+      shell: pwsh
+      env:
+        MEW_PROFILE: ${{ inputs.profile }}
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+      run: |
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        cargo build --profile $env:MEW_PROFILE --locked --timings -p rynthvx -p rynthv_plugin_vst3 -p rynthv_ara_vst3 --lib --bin rynthvx
+        if ($LASTEXITCODE) { throw "Cargo build failed" }
+        $summary = "Cargo ($env:MEW_PROFILE) on $env:RUNNER_OS $env:RUNNER_ARCH took $([int]$timer.Elapsed.TotalSeconds)s. Exact cache hit = $env:CACHE_HIT."
+        Write-Host $summary
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary -Encoding utf8
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        MEW_PROFILE: ${{ inputs.profile }}
+      run: |
+        ./scripts/package_vst3.ps1 -Profile $env:MEW_PROFILE
+        ./scripts/package_portable.ps1 -Profile $env:MEW_PROFILE
+        $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        if (!(Test-Path -LiteralPath $compiler)) {
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE) { throw "Inno Setup installation failed" }
+        }
+        $version = (Get-Content Cargo.toml | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
+        & $compiler "/DAppRelease=$version" "/DBuildProfile=$env:MEW_PROFILE" installers/windows.iss
+        if ($LASTEXITCODE) { throw "Installer compilation failed" }
+    - if: runner.os != 'Windows'
+      shell: bash
+      env:
+        MEW_PROFILE: ${{ inputs.profile }}
+      run: bash installers/package.sh "$MEW_PROFILE"
+    - name: Include Cargo timings in the development artifact
+      if: inputs.profile == 'fast'
+      shell: pwsh
+      run: Copy-Item -LiteralPath target/cargo-timings/cargo-timing.html -Destination dist/
+    - name: Upload packages
+      id: upload
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.profile == 'fast' && 'fast-' || '' }}${{ inputs.platform }}
+        path: dist/*
+        compression-level: 0
+        if-no-files-found: error
+    - name: Wait for the artifact service to recover
+      if: steps.upload.outcome == 'failure'
+      shell: pwsh
+      run: Start-Sleep -Seconds 60
+    - name: Retry upload without rebuilding
+      id: retry
+      if: steps.upload.outcome == 'failure'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.profile == 'fast' && 'fast-' || '' }}${{ inputs.platform }}
+        path: dist/*
+        compression-level: 0
+        overwrite: true
+        if-no-files-found: error

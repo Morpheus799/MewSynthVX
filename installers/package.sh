@@ -1,17 +1,22 @@
 #!/bin/bash
 set -euo pipefail
+profile=${1:-release}
+case "$profile" in
+    release|fast) ;;
+    *) echo "Expected release or fast" >&2; exit 2 ;;
+esac
 version=$(awk -F '"' '/^version =/{print $2;exit}' Cargo.toml)
 mkdir -p dist
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-build="$PWD/target/release"
+build="$PWD/target/$profile"
 os=$(uname)
 arch=$(uname -m)
 if [[ ${CARGO_BUILD_TARGET:-} == aarch64-apple-darwin ]]; then
-    build="$PWD/target/$CARGO_BUILD_TARGET/release"
+    build="$PWD/target/$CARGO_BUILD_TARGET/$profile"
     arch=arm64
 elif [[ ${CARGO_BUILD_TARGET:-} == x86_64-apple-darwin ]]; then
-    build="$PWD/target/$CARGO_BUILD_TARGET/release"
+    build="$PWD/target/$CARGO_BUILD_TARGET/$profile"
     arch=x86_64
 fi
 if [[ $os == Darwin ]]; then
@@ -54,8 +59,8 @@ EOF
     codesign --force --deep -s - "$stage/standalone/Applications/MewSynthVX.app"
 else
     plugins="$stage/vst3"
-    cargo build --release --locked -p rynthvx_phone_helper --target x86_64-pc-windows-gnu
-    helper="$PWD/target/x86_64-pc-windows-gnu/release/rynthvx-phone-helper.exe"
+    cargo build --profile "$profile" --locked -p rynthvx_phone_helper --target x86_64-pc-windows-gnu
+    helper="$PWD/target/x86_64-pc-windows-gnu/$profile/rynthvx-phone-helper.exe"
     bin=x86_64-linux
     ext=so
     mkdir -p "$stage/standalone"

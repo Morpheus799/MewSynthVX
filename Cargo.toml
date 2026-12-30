@@ -80,6 +80,12 @@ find-msvc-tools = "=0.1.15"
 lto = "thin"
 codegen-units = 1
 
+# For local iteration and manual CI packages. Published builds use release.
+[profile.fast]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+
 [workspace]
 members = [
     ".",

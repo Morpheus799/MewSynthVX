@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Packages compiled release or debug DLLs into standard Windows .vst3 bundle directories under target\vst3\.
+Packages compiled release, fast or debug DLLs into standard Windows .vst3 bundle directories under target\vst3\.
 #>
 param(
-    [ValidateSet("release", "debug")]
+    [ValidateSet("release", "fast", "debug")]
     [string]$Profile = "release"
 )
 
@@ -25,7 +25,7 @@ function Write-Bundle {
 
     $srcDll = Join-Path $binDir $DllName
     if (-not (Test-Path $srcDll)) {
-        throw "Built binary not found: $srcDll. Run 'cargo build --$Profile' first."
+        throw "Built binary not found: $srcDll. Build the VST3 crates for the $Profile profile first."
     }
 
     $bundleRoot = Join-Path $outRoot $BundleName

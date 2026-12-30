@@ -1,4 +1,7 @@
 name: Build and release MewSynthVX
+run-name: >-
+  ${{ inputs.source_run && format('Publish build {0}', inputs.source_run) ||
+      format('{0} · {1} · {2}', inputs.profile || 'release', inputs.platform || 'all', github.ref_name) }}
 on:
   push:
     tags: ['v*.*.*']
@@ -13,83 +16,69 @@ on:
         type: choice
         default: all
         options: [all, ubuntu-24.04, windows-2025, macos-arm64, macos-x86_64]
+      profile:
+        description: Fast for daily builds, release for publishable packages
+        type: choice
+        default: fast
+        options: [fast, release]
+      macos_runner:
+        description: Apple silicon host preference (auto retries on Intel if native fails)
+        type: choice
+        default: auto
+        options: [auto, intel]
 permissions:
   contents: read
+env:
+  MEW_BUILD_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile == 'fast' && 'fast' || 'release' }}
 jobs:
+  # A full build pairs Windows with the independent macOS arm64 job below.
   build:
-    if: inputs.source_run == ''
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON((!inputs.platform || inputs.platform == 'all') && '["macos-arm64","windows-2025"]' || format('["{0}"]', inputs.platform)) }}
-    runs-on: ${{ startsWith(matrix.os, 'macos-') && 'macos-26-intel' || matrix.os }}
+    if: inputs.source_run == '' && inputs.platform != 'macos-arm64'
+    runs-on: ${{ inputs.platform == 'macos-x86_64' && 'macos-26-intel' || inputs.platform == 'ubuntu-24.04' && 'ubuntu-24.04' || 'windows-2025' }}
     steps:
       - uses: actions/checkout@v4
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxi-dev libfontconfig1-dev libssl-dev
-          sudo apt-get install -y gcc-mingw-w64-x86-64-posix
-          rustup target add x86_64-pc-windows-gnu
-      - run: rustup show
-      - if: runner.os == 'macOS'
-        run: |
-          target=aarch64-apple-darwin
-          if [[ "$MATRIX_OS" == macos-x86_64 ]]; then target=x86_64-apple-darwin; fi
-          rustup target add "$target"
-          echo "CARGO_BUILD_TARGET=$target" >> "$GITHUB_ENV"
-        env:
-          MATRIX_OS: ${{ matrix.os }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/package
         with:
-          cache-on-failure: true
-          key: ${{ matrix.os }}
-      - if: runner.os == 'macOS'
-        run: echo 'MACOSX_DEPLOYMENT_TARGET=11.0' >> "$GITHUB_ENV"
-      - run: cargo build --release --locked -p rynthvx -p rynthv_plugin_vst3 -p rynthv_ara_vst3 --lib --bin rynthvx
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          ./scripts/package_vst3.ps1
-          ./scripts/package_portable.ps1
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (!(Test-Path -LiteralPath $compiler)) {
-            choco install innosetup --yes --no-progress
-            if ($LASTEXITCODE) { throw "Inno Setup installation failed" }
-          }
-          $version = (Get-Content Cargo.toml | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
-          & $compiler "/DAppRelease=$version" installers/windows.iss
-          if ($LASTEXITCODE) { throw "Installer compilation failed" }
-      - if: runner.os != 'Windows'
-        run: bash installers/package.sh
-      - name: Upload packages
-        id: upload
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
+          platform: ${{ inputs.platform == 'macos-x86_64' && 'macos-x86_64' || inputs.platform == 'ubuntu-24.04' && 'ubuntu-24.04' || 'windows-2025' }}
+          profile: ${{ env.MEW_BUILD_PROFILE }}
+
+  macos-native:
+    if: >-
+      inputs.source_run == '' && inputs.macos_runner != 'intel' &&
+      (!inputs.platform || inputs.platform == 'all' || inputs.platform == 'macos-arm64')
+    runs-on: macos-26
+    continue-on-error: true
+    outputs:
+      artifact: ${{ steps.package.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: package
+        uses: ./.github/actions/package
         with:
-          name: ${{ matrix.os }}
-          path: dist/*
-          compression-level: 0
-          if-no-files-found: error
-      - name: Wait for the artifact service to recover
-        if: steps.upload.outcome == 'failure'
-        shell: pwsh
-        run: Start-Sleep -Seconds 60
-      - name: Retry upload without rebuilding
-        if: steps.upload.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+          platform: macos-arm64
+          profile: ${{ env.MEW_BUILD_PROFILE }}
+
+  macos-cross:
+    needs: macos-native
+    # A skipped native job (explicit Intel) or an unsuccessful upload has no artifact ID.
+    if: >-
+      !cancelled() && inputs.source_run == '' &&
+      (!inputs.platform || inputs.platform == 'all' || inputs.platform == 'macos-arm64') &&
+      needs.macos-native.outputs.artifact == ''
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/package
         with:
-          name: ${{ matrix.os }}
-          path: dist/*
-          compression-level: 0
-          overwrite: true
-          if-no-files-found: error
+          platform: macos-arm64
+          profile: ${{ env.MEW_BUILD_PROFILE }}
 
   publish:
-    needs: build
+    needs: [build, macos-native, macos-cross]
     if: >-
       always() && !cancelled() &&
-      ((github.event_name == 'push' && needs.build.result == 'success') ||
+      ((github.event_name == 'push' && needs.build.result == 'success' &&
+        (needs.macos-native.outputs.artifact != '' || needs.macos-cross.result == 'success')) ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.source_run != ''))
     runs-on: ubuntu-24.04
     permissions:
