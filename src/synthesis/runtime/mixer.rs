@@ -64,8 +64,8 @@ struct Controls {
     pan: f64,
 }
 
-struct Span<'a> {
-    audio: &'a RenderedAudio,
+struct Span {
+    audio: Arc<RenderedAudio>,
     output_start: usize,
     source_start: usize,
     frames: usize,
@@ -85,6 +85,41 @@ pub(super) fn mix_with_recordings(
     solo_tracks: &BTreeSet<u64>,
     recordings: &[AudioLayer],
 ) -> Result<Option<Arc<RenderedAudio>>, String> {
+    let mix = prepare_mix(owners, solo_tracks, recordings, None)?;
+    if mix.spans.is_empty() {
+        return Ok(None);
+    }
+    mix.render().map(Arc::new).map(Some)
+}
+
+pub(crate) struct RangeMix {
+    spans: Vec<Span>,
+    output_frames: usize,
+}
+
+// Weak pointers distinguish new publications of a source at the same editor
+// revision without keeping old PCM allocations alive for the cache lifetime.
+pub(crate) struct MixStamp(Vec<(std::sync::Weak<RenderedAudio>, usize, usize, usize, f64, f64)>);
+
+impl RangeMix {
+    pub(crate) fn stamp(&self) -> MixStamp {
+        MixStamp(self.spans.iter().map(|s| (Arc::downgrade(&s.audio), s.source_start, s.output_start, s.frames, s.left, s.right)).collect())
+    }
+    pub(crate) fn matches(&self, stamp: &MixStamp) -> bool {
+        self.spans.len() == stamp.0.len() && self.spans.iter().zip(&stamp.0).all(|(s, (audio, start, out, len, l, r))| {
+            std::ptr::eq(Arc::as_ptr(&s.audio), audio.as_ptr()) &&
+                (s.source_start, s.output_start, s.frames, s.left, s.right) == (*start, *out, *len, *l, *r)
+        })
+    }
+    pub(crate) fn is_empty(&self) -> bool { self.spans.is_empty() }
+}
+
+pub(super) fn prepare_mix(
+    owners: &[PublishedOwner],
+    solo_tracks: &BTreeSet<u64>,
+    recordings: &[AudioLayer],
+    range: Option<Range<usize>>,
+) -> Result<RangeMix, String> {
     let mut spans = Vec::new();
     spans
         .try_reserve_exact(owners.len())
@@ -135,7 +170,7 @@ pub(super) fn mix_with_recordings(
         output_frames = output_frames.max(layer.end_frame());
         let [left, right] = layer.export_gains();
         spans.push(Span {
-            audio: &layer.audio,
+            audio: Arc::clone(&layer.audio),
             output_start: layer.start_frame.max(0) as usize,
             source_start,
             frames,
@@ -143,41 +178,86 @@ pub(super) fn mix_with_recordings(
             right: f64::from(right),
         });
     }
-    if spans.is_empty() {
-        return Ok(None);
+    if let Some(range) = range {
+        output_frames = range.len();
+        spans.retain_mut(|span| {
+            let first = span.output_start.max(range.start);
+            let end = span.output_start.saturating_add(span.frames).min(range.end);
+            if first >= end { return false; }
+            span.source_start += first - span.output_start;
+            span.output_start = first - range.start;
+            span.frames = end - first;
+            true
+        });
     }
-    let sample_count = output_frames.checked_mul(2).ok_or("Mix sample count overflow")?;
-    let mut samples = Vec::new();
-    samples
-        .try_reserve_exact(sample_count)
-        .map_err(|error| format!("Could not allocate a stereo mixing buffer: {error}"))?;
-    samples.resize(sample_count, 0.0_f32);
-    for span in spans {
-        let channels = span.audio.layout().channels();
-        let source = &span.audio.samples()
-            [span.source_start * channels..(span.source_start + span.frames) * channels];
-        let destination =
-            &mut samples[span.output_start * 2..(span.output_start + span.frames) * 2];
-        for (input, output) in source
-            .chunks_exact(channels)
-            .zip(destination.as_chunks_mut::<2>().0)
-        {
+    Ok(RangeMix { spans, output_frames })
+}
+
+impl Span {
+    fn mix_into(&self, offset: usize, samples: &mut [f32]) {
+        let first = self.output_start.max(offset);
+        let end = (self.output_start + self.frames).min(offset + samples.len() / 2);
+        if first >= end { return; }
+        let channels = self.audio.layout().channels();
+        let start = self.source_start + (first - self.output_start);
+        let source = &self.audio.samples()[start * channels..(start + end - first) * channels];
+        let destination = &mut samples[(first - offset) * 2..(end - offset) * 2];
+        for (input, output) in source.chunks_exact(channels).zip(destination.as_chunks_mut::<2>().0) {
             let right = input[channels - 1];
-            output[0] = (f64::from(output[0]) + f64::from(input[0]) * span.left) as f32;
-            output[1] = (f64::from(output[1]) + f64::from(right) * span.right) as f32;
+            output[0] = (f64::from(output[0]) + f64::from(input[0]) * self.left) as f32;
+            output[1] = (f64::from(output[1]) + f64::from(right) * self.right) as f32;
         }
     }
-    RenderedAudio::new(NATIVE_SAMPLE_RATE, 0.0, ChannelLayout::Stereo, samples)
-        .map(Arc::new)
-        .map(Some)
-        .map_err(|error| format!("Invalid mix output: {error}"))
+}
+
+impl RangeMix {
+    /// Stream stereo frames in fixed-size blocks. Active indices preserve the
+    /// original summation order even when sources start at different times.
+    pub(crate) fn stream<E>(&self, mut consume: impl FnMut(&[f32]) -> Result<(), E>) -> Result<(), E> {
+        const BLOCK: usize = 32_768;
+        let mut buffer = vec![0.0; BLOCK * 2];
+        let mut order: Vec<_> = (0..self.spans.len()).collect();
+        order.sort_unstable_by_key(|&i| self.spans[i].output_start);
+        let mut next = order.into_iter().peekable();
+        let mut active = BTreeSet::new();
+        for offset in (0..self.output_frames).step_by(BLOCK) {
+            let end = self.output_frames.min(offset.saturating_add(BLOCK));
+            while let Some(i) = next.next_if(|&i| self.spans[i].output_start < end) {
+                active.insert(i);
+            }
+            let chunk = &mut buffer[..(end - offset) * 2];
+            chunk.fill(0.0);
+            active.retain(|&i| {
+                let span = &self.spans[i];
+                span.mix_into(offset, chunk);
+                span.output_start + span.frames > end
+            });
+            consume(chunk)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn render(self) -> Result<RenderedAudio, String> {
+        let Self { spans, output_frames } = self;
+        let sample_count = output_frames.checked_mul(2).ok_or("Mix sample count overflow")?;
+        let mut samples = Vec::new();
+        samples
+            .try_reserve_exact(sample_count)
+            .map_err(|error| format!("Could not allocate a stereo mixing buffer: {error}"))?;
+        samples.resize(sample_count, 0.0_f32);
+        for span in &spans {
+            span.mix_into(0, &mut samples);
+        }
+        RenderedAudio::new(NATIVE_SAMPLE_RATE, 0.0, ChannelLayout::Stereo, samples)
+            .map_err(|error| format!("Invalid mix output: {error}"))
+    }
 }
 
 pub(super) fn has_effects(mixer:&Extra)->bool {
     mixer.get("fxParams").and_then(|v|crate::synthesis::effects::Configuration::read(v).ok()).is_some_and(|v|v.enabled())
 }
 
-fn prepare_span(owner: &PublishedOwner, controls: Controls) -> Result<Option<Span<'_>>, String> {
+fn prepare_span(owner: &PublishedOwner, controls: Controls) -> Result<Option<Span>, String> {
     let coverage = owner.coverage;
     if coverage.sample_rate == 0 || coverage.sample_end.0 < coverage.sample_start.0 {
         return Err(format!("Invalid audio coverage for note group {}", owner.owner.0));
@@ -204,7 +284,7 @@ fn prepare_span(owner: &PublishedOwner, controls: Controls) -> Result<Option<Spa
     }
     let (left, right) = controls.gains(owner.audio.layout());
     Ok(Some(Span {
-        audio: &owner.audio,
+        audio: Arc::clone(&owner.audio),
         output_start,
         source_start: output_start - origin,
         frames: output_end - output_start,

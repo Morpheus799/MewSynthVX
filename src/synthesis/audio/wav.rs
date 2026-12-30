@@ -34,6 +34,48 @@ pub fn save_wav_as(
 }
 
 fn encode(path: &Path, audio: &RenderedAudio, depth: u16) -> Result<(), AudioError> {
+    crate::storage::atomic_write(path, &encode_bytes(audio, depth)?).map_err(AudioError::Wave)
+}
+
+/// Agent clips use stereo 48 kHz PCM16. RF64 adds a ds64 chunk when the
+/// payload and header cannot be represented by a 32-bit RIFF size.
+pub(crate) fn preview_header(frames: u64) -> Option<Vec<u8>> {
+    let data = frames.checked_mul(4)?;
+    let riff = data.checked_add(36)?;
+    let mut bytes = Vec::with_capacity(80);
+    if let Ok(size) = u32::try_from(riff) {
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&size.to_le_bytes());
+        bytes.extend_from_slice(b"WAVE");
+    } else {
+        bytes.extend_from_slice(b"RF64");
+        bytes.extend_from_slice(&u32::MAX.to_le_bytes());
+        bytes.extend_from_slice(b"WAVEds64");
+        bytes.extend_from_slice(&28u32.to_le_bytes());
+        bytes.extend_from_slice(&riff.checked_add(36)?.to_le_bytes());
+        bytes.extend_from_slice(&data.to_le_bytes());
+        bytes.extend_from_slice(&frames.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+    }
+    bytes.extend_from_slice(b"fmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&48000u32.to_le_bytes());
+    bytes.extend_from_slice(&192000u32.to_le_bytes());
+    bytes.extend_from_slice(&4u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    let size = if riff > u64::from(u32::MAX) { u32::MAX } else { data as u32 };
+    bytes.extend_from_slice(&size.to_le_bytes());
+    Some(bytes)
+}
+
+pub(crate) fn pcm16(sample: f32) -> [u8; 2] {
+    ((f64::from(sample) * 32768.0).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes()
+}
+
+fn encode_bytes(audio: &RenderedAudio, depth: u16) -> Result<Vec<u8>, AudioError> {
     let float = depth == 32;
     let header_bytes = if float { 58 } else { 44 };
     let data_bytes = audio
@@ -72,12 +114,7 @@ fn encode(path: &Path, audio: &RenderedAudio, depth: u16) -> Result<(), AudioErr
     bytes.extend_from_slice(&data_bytes.to_le_bytes());
     for &sample in audio.samples() {
         match depth {
-            16 => bytes.extend_from_slice(
-                &((f64::from(sample) * 32768.0)
-                    .round()
-                    .clamp(-32768.0, 32767.0) as i16)
-                    .to_le_bytes(),
-            ),
+            16 => bytes.extend_from_slice(&pcm16(sample)),
             24 => bytes.extend_from_slice(
                 &((f64::from(sample) * 8388608.0)
                     .round()
@@ -90,5 +127,5 @@ fn encode(path: &Path, audio: &RenderedAudio, depth: u16) -> Result<(), AudioErr
     if padding != 0 {
         bytes.push(0);
     }
-    crate::storage::atomic_write(path, &bytes).map_err(AudioError::Wave)
+    Ok(bytes)
 }

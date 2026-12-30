@@ -18,6 +18,7 @@ pub use playback::{OutputFormat, PlaybackControl, Player};
 pub use source::{AudioLayer, PlaybackSource};
 pub(crate) use source::MorphLayer;
 pub(crate) use mixing::{OutputGains, TrackGains};
+pub(crate) use wav::{pcm16, preview_header};
 pub use wav::{WaveFormat, save_wav, save_wav_as};
 
 use std::{fmt, sync::Arc};
