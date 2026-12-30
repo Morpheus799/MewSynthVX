@@ -23,7 +23,7 @@ Choose a package from [MewSynthVX Releases](https://github.com/Morpheus799/MewSy
 
 | Platform | Download | How to use it |
 | --- | --- | --- |
-| Windows x64 portable | `MewSynthVX-windows-x86_64-portable.zip` | Extract the entire ZIP and run `MewSynthVX.exe`. The portable editor registers no file associations and includes no plug-ins. |
+| Windows x64 portable | `MewSynthVX-windows-x86_64-portable.zip` | Extract the entire ZIP and run `MewSynthVX.exe`. Includes the editor and CLI. No file associations or plug-ins. |
 | Windows x64 installer | `MewSynthVX-windows-x86_64.exe` | Select the editor, plug-ins, or both. Installing the editor registers an Open With handler for `.rvp` and preserves existing defaults. Plug-ins go in `%CommonProgramFiles%\VST3`. |
 | macOS (Apple silicon) | `MewSynthVX-macos-arm64.pkg` | Select Customize to choose components. Plug-ins go in `~/Library/Audio/Plug-Ins/VST3`. |
 
@@ -32,6 +32,37 @@ Linux x64 and Intel Mac packages remain available in [v1.5.0-mew](https://github
 Windows and macOS installers are unsigned. The desktop app checks this repository for updates every 24 hours. You can also use **Help → Check for Updates**. The installed editor verifies the installer's SHA-256 digest before updating and restarting. For portable updates, download the new ZIP, close the editor and extract the full archive. Both Windows editions use the user profile directories below.
 
 MewSynthVX uses distinct plug-in class IDs. Keep RynthVX installed for DAW sessions that reference its plug-ins. To migrate a project, export it from the original plug-in and open it in MewSynthVX.
+
+## Project tabs
+
+The standalone editor opens projects in one window per settings directory. Select multiple files, drop projects together or launch the editor again with file paths. Reopening a file activates its existing tab. VST3 and ARA keep one project per host instance.
+
+- Drag tabs to reorder. Click + or double-click empty space to create a project. Middle-click or press `Ctrl+W` to close. Cycle with `Ctrl+Tab` and `Ctrl+Shift+Tab` (⌘ on macOS).
+- Each tab preserves its undo history, selection, view, playhead and recovery snapshot. Switching pauses the previous tab. A dot marks unsaved edits. Quitting prompts for each dirty project.
+- Only the foreground project owns audio output and MIDI. One recently accessed background project retains synthesis state until idle. Background requests reactivate synthesis on demand and can reuse compatible loaded voice resources.
+
+## Connect an external agent
+
+1. Go to **Settings → Experimental → Automation** and turn on **Enable Local Agent Bridge**. The bridge is off by default. Only one window per settings directory can host it.
+2. Choose **Read only** for queries, **Ask for approval** (default) to review each edit, or **Automatic** for direct undoable edits by connected local clients. Switching permissions starts a new session and cancels pending approvals.
+3. Select **MCP configuration**, click **Copy configuration** and merge the JSON into a client that supports `mcpServers`. Alternatively launch the adjacent CLI with the single argument `mcp`. The local server uses stdio and opens no network ports.
+4. Close Settings. Start with `ping` and `list_projects`. If several projects are open, bind your connection with `select_project` or pass `projectId` per call. CLI users can run `project list`, then `--project ID project status`. Switching tabs never redirects an agent. A closed project ID expires even if you reopen the same file. Read `get_project` and `get_editor_context` for the intended project. Recheck the target and revision before writes. For scripts use `preview_script`, then `run_script` with the same code and preview revision. The **Connection guide** and **Bridge JSON** options remain available for CLI and custom clients.
+
+The arrangement and piano roll rulers and horizontal scrollbars mark affected passages. Blue indicates preview, purple editing, amber pending approval and green recently applied edits. The status bar shows track and bar numbers. Markers leave selection, playhead and scrolling under your control. The approval card is movable. You can keep working and stale writes will be rejected.
+
+The standalone editor includes `MewSynthVX.Cli.exe` on Windows and `Contents/MacOS/mewsynthvx-cli` in the macOS app bundle. The copied guide includes the local CLI path when available. An external agent can create vocal tracks, set tempo and meter, choose installed singers, import monophonic MIDI, edit notes, lyrics, phonemes and automation, and query synthesized pitch and phoneme timing.
+
+```powershell
+.\MewSynthVX.Cli.exe ping
+.\MewSynthVX.Cli.exe docs script-api
+.\MewSynthVX.Cli.exe script run --code 'print(mew.tracks())' --dry-run
+```
+
+Dry runs work on a disposable copy even in read-only mode. Pass the preview revision with `--revision` when applying. Approval shows the proposed changes. Reject or press Esc to discard the batch. Each applied script is one undo step. Playback, saving and export remain under your control. See the [script API and limits](docs/agent-script-api.md).
+
+**Audio clips** are off by default. Enable **Settings → Experimental → Automation → Allow agents to access audio clips** to use `render_audio_range` for vocal, dry vocal, virtual instrument or mixed passages by bar or second. It returns a temporary WAV path or native MCP audio with `delivery: "audio"`. There is no duration cap. Prefer file delivery for long passages to avoid client message size limits. This permission allows even read-only clients to retrieve clips without per-request approval. Mixes can include recordings and backing tracks. Enable it only for trusted clients.
+
+Bridge JSON provides discovery information for local file protocol v3. Keep the contents of `host.json` private. The copied configuration omits session credentials.
 
 ## Resources and configuration
 
@@ -93,6 +124,17 @@ Requires Rust 1.99.0, as specified in `rust-toolchain.toml`.
 
 For local development, run `cargo run --locked --profile fast`. This keeps the release optimization level, disables LTO and uses 16 code generation units per crate. Outputs go to `target/fast/`. Pass `-Profile fast` to the Windows packaging scripts or run `bash installers/package.sh fast` on macOS and Linux.
 
+### Versioning
+
+The [root Cargo.toml](Cargo.toml) defines the version number and public release name.
+
+- **Version number** `workspace.package.version` is the three-part Cargo version, for example `1.6.0`. The editor, plug-ins and installers share this version.
+- **Version name** `workspace.metadata.mewsynthvx.version-name` starts with the package version, for example `1.6.0-mew`. It appears in About, the CLI, MCP and GitHub Releases.
+
+The updater identifies releases by the complete `v<version-name>` tag and skips lower package versions. Update the root `Cargo.lock` when changing the version number. Release notes can go in `installers/notes/<tag>.md`.
+
+Resource overrides prefer the `MEWSYNTHVX_` environment variable prefix and still accept the old prefix.
+
 ### GitHub Actions
 
 Select **Run workflow** under **Build and release MewSynthVX**. Manual builds default to `fast`. Download the artifact prefixed with `fast-` for the packages and `cargo-timing.html`. The first build populates a separate cache for this profile.
@@ -108,10 +150,10 @@ Requires MSVC, the Windows SDK, and a graphics card that supports DirectX 12.
 cargo run --release
 ```
 
-The internal Cargo package name remains `rynthvx`. To create the portable Windows ZIP in `dist/`, run the following in PowerShell 7 from the repository root.
+The Cargo package name is `mewsynthvx`. To create the portable Windows ZIP in `dist/`, run the following in PowerShell 7 from the repository root.
 
 ```powershell
-cargo build --release --locked -p rynthvx --bin rynthvx
+cargo build --release --locked -p mewsynthvx --bin mewsynthvx --bin mewsynthvx-cli
 if ($LASTEXITCODE) { throw "Build failed" }
 ./scripts/package_portable.ps1
 ```
@@ -121,7 +163,7 @@ if ($LASTEXITCODE) { throw "Build failed" }
 Build, package, and install `MewSynthVX Plugin.vst3` and `MewSynthVX ARA.vst3` on Windows:
 
 ```powershell
-cargo build --release -p rynthv_plugin_vst3 -p rynthv_ara_vst3
+cargo build --release -p mewsynthvx_plugin_vst3 -p mewsynthvx_ara_vst3
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile release
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 ```
@@ -136,7 +178,7 @@ Supports X11 and Wayland, using Vulkan or OpenGL. Example build commands for Ubu
 sudo apt install build-essential pkg-config libasound2-dev libwayland-dev libxkbcommon-dev \
   fontconfig fonts-noto-cjk libvulkan1 libegl1 libgl1 xdg-desktop-portal xdg-desktop-portal-gtk
 cargo build --release --locked --bins
-./target/release/rynthvx
+./target/release/mewsynthvx
 ```
 
 Requires working graphics drivers, an ALSA audio device, and the XDG portal backend for your desktop environment. On KDE, use `xdg-desktop-portal-kde`.
@@ -153,11 +195,11 @@ Then build and run from the project directory:
 
 ```sh
 cargo build --release --locked --bins
-./target/release/rynthvx
+./target/release/mewsynthvx
 ```
 
 For command line synthesis and diagnostic tool usage, run:
 
 ```sh
-cargo run --release --locked --bin rynthvx-synth -- --help
+cargo run --release --locked --bin mewsynthvx-synth -- --help
 ```

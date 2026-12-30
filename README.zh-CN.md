@@ -23,7 +23,7 @@ MewSynthVX 是一款用 Rust 与 egui 构建的歌声与乐器合成编辑器，
 
 | 平台 | 下载文件 | 用法 |
 | --- | --- | --- |
-| Windows x64 便携版 | `MewSynthVX-windows-x86_64-portable.zip` | 完整解压后启动 `MewSynthVX.exe`。仅含独立编辑器，不注册文件关联 |
+| Windows x64 便携版 | `MewSynthVX-windows-x86_64-portable.zip` | 完整解压后启动 `MewSynthVX.exe`。含独立编辑器和 CLI，不注册文件关联 |
 | Windows x64 安装版 | `MewSynthVX-windows-x86_64.exe` | 可选编辑器和插件。安装编辑器时注册 `.rvp` 打开方式，保留已有默认应用。插件安装到 `%CommonProgramFiles%\VST3` |
 | macOS（Apple 芯片） | `MewSynthVX-macos-arm64.pkg` | 在“自定”中选择组件。插件位于 `~/Library/Audio/Plug-Ins/VST3` |
 
@@ -32,6 +32,37 @@ Linux x64 和 Intel Mac 安装包仍可从 [v1.5.0-mew](https://github.com/Morph
 Windows 和 macOS 安装包没有开发者签名。独立编辑器每 24 小时检查一次更新，也可使用 **帮助 → 检查更新**。安装版会校验安装包的 SHA-256，再执行更新并重启。便携版请下载新 ZIP，关闭编辑器后完整解压。便携版和安装版都使用下方的用户配置目录。
 
 MewSynthVX 插件使用独立的类标识。已有 DAW 工程如果使用 RynthVX 插件，请保留原插件。要迁移到 MewSynthVX，可先用原插件导出工程，再用新插件打开。
+
+## 多工程
+
+独立版在同一个窗口内使用工程标签页。可以多选打开文件、拖入多个工程，或从资源管理器再次打开。重复打开同一个文件会定位到已有标签。VST3 和 ARA 仍由宿主分别管理工程。
+
+- 拖动标签调整顺序，点击加号或双击空白处新建。中键或 `Ctrl+W` 关闭，`Ctrl+Tab` 和 `Ctrl+Shift+Tab` 前后切换。macOS 使用 ⌘。
+- 每个工程独立保存撤销历史、选区、视图、播放位置和恢复快照。切换时暂停原工程。圆点标记未保存的修改，退出时逐个确认。
+- 前台工程独占播放和 MIDI 设备。最近访问的一个后台工程保留合成状态，闲置后释放。后台编辑和音频请求会按需恢复合成，已加载的兼容声库可复用。
+
+## 连接外部 Agent
+
+1. 打开 **设置 → 实验功能 → 自动化**，勾选 **启用本地代理桥接**。桥接默认关闭，同一配置目录只允许一个窗口持有桥接。
+2. 选择 **只读**（仅查询）、**审批**（每次修改前确认，默认）或 **自动**（允许本机已连接的助手直接执行可撤销编辑）。切换权限会更换会话，取消待审批的请求。
+3. 选择 **MCP 配置**，点击 **复制配置**，将 JSON 合并到支持 `mcpServers` 的客户端配置中。也可以手动指定编辑器旁的 CLI 为可执行文件，唯一参数为 `mcp`。服务使用标准输入输出，无需开放端口。
+4. 关闭设置后先调用 `ping` 和 `list_projects`。多个工程同时打开时，用 `select_project` 绑定目标，或在工具参数里指定 `projectId`。CLI 使用 `project list`，再用 `--project ID project status`。切换标签不会改变 Agent 的目标。工程关闭后原 ID 失效，重新打开也需要重新选择。确认目标后读取 `get_project` 和 `get_editor_context`。写入前要重新检查目标内容和版本。脚本可先用 `preview_script` 预览，再用同一段代码和预览返回的版本调用 `run_script`。不使用 MCP 时可复制 **接入说明**，或为自定义客户端复制 **桥接 JSON**。
+
+编曲区和钢琴卷帘的标尺、横向滚动条会标出 Agent 涉及的段落。蓝色表示预览，紫色表示编辑中，橙色表示等待审批，绿色表示刚刚应用。状态栏显示轨道和小节号。标记不会移动选区、播放头或视图。审批卡片可拖动，审阅期间可以继续操作编辑器。手动修改工程后，过期的写入会被拒绝。
+
+独立编辑器附带 `MewSynthVX.Cli.exe`，macOS 版位于应用包的 `Contents/MacOS/mewsynthvx-cli`。复制接入说明时会自动提供本机 CLI 路径。外部 Agent 可以从空白工程添加人声轨、设置速度拍号、选择已安装的歌手、编辑歌词与音素、批量调节音高和声线曲线，也能导入单声部 MIDI，查询合成后的音高和音素时间。
+
+```powershell
+.\MewSynthVX.Cli.exe ping
+.\MewSynthVX.Cli.exe docs script-api
+.\MewSynthVX.Cli.exe script run --code 'print(mew.tracks())' --dry-run
+```
+
+只读模式也可以在副本上预览。应用脚本时可用 `--revision` 指定预览返回的工程版本。审批框展示实际变更摘要，按 Esc 或拒绝会取消整批修改。每次应用可一次撤销。播放、保存和导出仍由你控制。详见[脚本接口与限制](docs/agent-script-api.md)。
+
+**片段音频** 默认关闭。打开 **设置 → 实验功能 → 自动化 → 允许 Agent 获取片段音频** 后，`render_audio_range` 可以按小节或秒读取人声、干声、乐器或混音。返回临时 WAV 文件路径，或通过 `delivery: "audio"` 直接返回 MCP 音频。不设时长上限，整首歌曲建议用文件方式返回，避免超过客户端的消息大小限制。音频权限独立于编辑权限，开启后只读客户端也可以获取音频，无需逐次审批。混音可能包含录音与伴奏，仅向可信客户端开放。
+
+桥接 JSON 供本地文件协议 v3 客户端发现服务使用。请勿把包含会话凭据的 `host.json` 原文粘贴给助手。复制出的配置不含这些凭据。
 
 ## 资源与配置
 
@@ -93,6 +124,17 @@ MewSynthVX 首次启动时会尝试从 RynthVX 复制已有偏好设置和资源
 
 日常开发可用 `cargo run --locked --profile fast`。快速构建保留 release 的优化级别，关闭 LTO，每个 crate 使用 16 个代码生成单元。产物位于 `target/fast/`。Windows 打包脚本可传入 `-Profile fast`，macOS 和 Linux 使用 `bash installers/package.sh fast`。
 
+### 版本与发布
+
+[根目录 Cargo.toml](Cargo.toml) 统一管理版本号和版本名。
+
+- **版本号** `workspace.package.version` 使用 Cargo 的三段式版本，例如 `1.6.0`。编辑器、插件和安装包共用该版本号。
+- **版本名** `workspace.metadata.mewsynthvx.version-name` 以版本号开头，例如 `1.6.0-mew`。关于页、CLI、MCP 和 GitHub Release 显示完整名称。
+
+更新器通过完整标签 `v<版本名>` 识别发行版，跳过版本号更低的发行版。修改版本号后同步根目录的 `Cargo.lock`。发布说明可写入 `installers/notes/<标签>.md`。
+
+自定义资源环境变量使用 `MEWSYNTHVX_` 前缀，仍兼容旧前缀。
+
 ### GitHub Actions
 
 在 **Build and release MewSynthVX** 中选择 `Run workflow`。手动构建默认使用 `fast`，下载名称以 `fast-` 开头的产物即可查看软件包和 `cargo-timing.html`。首次构建会为该配置建立独立缓存。
@@ -108,10 +150,10 @@ MewSynthVX 首次启动时会尝试从 RynthVX 复制已有偏好设置和资源
 cargo run --release
 ```
 
-内部 Cargo 包名仍为 `rynthvx`。在项目根目录使用 PowerShell 7 构建 Windows 便携 ZIP，产物位于 `dist/`。
+Cargo 包名为 `mewsynthvx`。在项目根目录使用 PowerShell 7 构建 Windows 便携 ZIP，产物位于 `dist/`。
 
 ```powershell
-cargo build --release --locked -p rynthvx --bin rynthvx
+cargo build --release --locked -p mewsynthvx --bin mewsynthvx --bin mewsynthvx-cli
 if ($LASTEXITCODE) { throw "Build failed" }
 ./scripts/package_portable.ps1
 ```
@@ -121,7 +163,7 @@ if ($LASTEXITCODE) { throw "Build failed" }
 在 Windows 上编译、打包并安装 `MewSynthVX Plugin.vst3` 与 `MewSynthVX ARA.vst3`：
 
 ```powershell
-cargo build --release -p rynthv_plugin_vst3 -p rynthv_ara_vst3
+cargo build --release -p mewsynthvx_plugin_vst3 -p mewsynthvx_ara_vst3
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package_vst3.ps1 -Profile release
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 ```
@@ -136,7 +178,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 sudo apt install build-essential pkg-config libasound2-dev libwayland-dev libxkbcommon-dev \
   fontconfig fonts-noto-cjk libvulkan1 libegl1 libgl1 xdg-desktop-portal xdg-desktop-portal-gtk
 cargo build --release --locked --bins
-./target/release/rynthvx
+./target/release/mewsynthvx
 ```
 
 需要可用的显卡驱动、ALSA 音频设备，以及与当前桌面环境匹配的 XDG Portal 后端（KDE 桌面请使用 `xdg-desktop-portal-kde`）。
@@ -153,11 +195,11 @@ xcode-select --install
 
 ```sh
 cargo build --release --locked --bins
-./target/release/rynthvx
+./target/release/mewsynthvx
 ```
 
 如需查看命令行合成与诊断工具用法，可运行：
 
 ```sh
-cargo run --release --locked --bin rynthvx-synth -- --help
+cargo run --release --locked --bin mewsynthvx-synth -- --help
 ```
