@@ -39,6 +39,7 @@ Name: vst3; Description: "VST3 instrument and ARA plug-ins"; Types: full
 
 [Files]
 Source: "..\target\{#BuildProfile}\mewsynthvx.exe"; DestDir: "{app}"; DestName: "MewSynthVX.exe"; Components: standalone; Flags: ignoreversion
+Source: "..\target\{#BuildProfile}\mewsynthvx-cli.exe"; DestDir: "{app}"; DestName: "MewSynthVX.Cli.exe"; Components: standalone; Flags: ignoreversion
 Source: "..\target\{#BuildProfile}\std-resources\*"; DestDir: "{app}\std-resources"; Components: standalone; Flags: ignoreversion recursesubdirs
 Source: "..\target\vst3\MewSynthVX Plugin.vst3\*"; DestDir: "{commoncf64}\VST3\MewSynthVX Plugin.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs
 Source: "..\target\vst3\MewSynthVX ARA.vst3\*"; DestDir: "{commoncf64}\VST3\MewSynthVX ARA.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs

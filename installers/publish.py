@@ -78,12 +78,12 @@ def main():
     paths = [Path("dist", platform, name) for platform, name in files.items()]
     portable = Path("dist", "windows-2025", "MewSynthVX-windows-x86_64-portable.zip")
     with zipfile.ZipFile(portable) as archive:
-        required = {"MewSynthVX.exe", "std-resources/r1/r1_llsm2.dll", "LICENSE", "THIRD-PARTY-NOTICES.txt"}
+        required = {"MewSynthVX.exe", "MewSynthVX.Cli.exe", "std-resources/r1/r1_llsm2.dll", "LICENSE", "THIRD-PARTY-NOTICES.txt"}
         names = set(archive.namelist())
         require(required <= names and all(name in required or name.startswith("std-resources/") for name in names),
                 "Unexpected portable package contents")
         require(archive.testzip() is None, "Damaged portable ZIP")
-        for name in ("MewSynthVX.exe", "std-resources/r1/r1_llsm2.dll"):
+        for name in ("MewSynthVX.exe", "MewSynthVX.Cli.exe", "std-resources/r1/r1_llsm2.dll"):
             with archive.open(name) as member:
                 require(member.read(2) == b"MZ", f"Invalid portable binary: {name}")
     paths.append(portable)

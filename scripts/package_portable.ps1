@@ -22,6 +22,7 @@ $dist = Join-Path $root 'dist'
 $archive = Join-Path $dist 'MewSynthVX-windows-x86_64-portable.zip'
 $resources = (Resolve-Path -LiteralPath (Join-Path $binDir 'std-resources')).ProviderPath
 $files = [ordered]@{
+    'MewSynthVX.Cli.exe' = Join-Path $binDir 'mewsynthvx-cli.exe'
     'MewSynthVX.exe' = Join-Path $binDir 'mewsynthvx.exe'
     'LICENSE' = Join-Path $root 'LICENSE'
     'THIRD-PARTY-NOTICES.txt' = Join-Path $root 'THIRD-PARTY-NOTICES.txt'

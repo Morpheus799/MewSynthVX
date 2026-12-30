@@ -27,6 +27,7 @@ print(next(p["version"] for p in workspace["packages"] if p["name"] == "mewsynth
       workspace["metadata"]["mewsynthvx"]["version-name"])
 ')
     read -r bundle_version version_name <<< "$versions"
+    lipo "$build/mewsynthvx-cli" -verify_arch "$arch"
     lipo "$build/mewsynthvx" -verify_arch "$arch"
     lipo "$build/std-resources/r1/libr1_llsm2.dylib" -verify_arch "$arch"
     app="$stage/standalone/Applications/MewSynthVX.app/Contents"
@@ -58,6 +59,8 @@ EOF
     iconutil -c icns "$stage/icon.iconset" -o "$app/Resources/MewSynthVX.icns"
     plist "$app" editor MewSynthVX APPL
     cp "$build/mewsynthvx" "$app/MacOS/MewSynthVX"
+    cp "$build/mewsynthvx-cli" "$app/MacOS/"
+    codesign --force -s - "$app/MacOS/mewsynthvx-cli"
     cp -R "$build/std-resources" "$app/Resources/"
     cp LICENSE THIRD-PARTY-NOTICES.txt "$app/Resources/"
     codesign --force -s - "$app/Resources/std-resources/r1/libr1_llsm2.dylib"
@@ -70,7 +73,7 @@ else
     ext=so
     mkdir -p "$stage/standalone"
     cp "$helper" "$stage/standalone/"
-    cp -R "$build/mewsynthvx" "$build/std-resources" assets/branding/app-icon.png LICENSE THIRD-PARTY-NOTICES.txt "$stage/standalone/"
+    cp -R "$build/mewsynthvx" "$build/mewsynthvx-cli" "$build/std-resources" assets/branding/app-icon.png LICENSE THIRD-PARTY-NOTICES.txt "$stage/standalone/"
 fi
 for type in plugin ara; do
     name="MewSynthVX Plugin"

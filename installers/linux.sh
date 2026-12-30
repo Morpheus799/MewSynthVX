@@ -37,6 +37,7 @@ tail -n +"$start" "$0" | tar -xzf - -C "$stage"
 if [[ $mode != --vst3 ]]; then
     mkdir -p "$app" "$HOME/.local/bin" "$HOME/.local/share/applications"
     cp -R --remove-destination "$stage/standalone/." "$app/"
+    ln -sfn "$app/mewsynthvx-cli" "$HOME/.local/bin/mewsynthvx-cli"
     ln -sfn "$app/mewsynthvx" "$HOME/.local/bin/mewsynthvx"
     cat > "$HOME/.local/share/applications/mewsynthvx.desktop" <<EOF
 [Desktop Entry]

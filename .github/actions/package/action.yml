@@ -48,7 +48,7 @@ runs:
         CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
       run: |
         $timer = [Diagnostics.Stopwatch]::StartNew()
-        cargo build --profile $env:MEW_PROFILE --locked --timings -p mewsynthvx -p mewsynthvx_plugin_vst3 -p mewsynthvx_ara_vst3 --lib --bin mewsynthvx
+        cargo build --profile $env:MEW_PROFILE --locked --timings -p mewsynthvx -p mewsynthvx_plugin_vst3 -p mewsynthvx_ara_vst3 --lib --bin mewsynthvx --bin mewsynthvx-cli
         if ($LASTEXITCODE) { throw "Cargo build failed" }
         $summary = "Cargo ($env:MEW_PROFILE) on $env:RUNNER_OS $env:RUNNER_ARCH took $([int]$timer.Elapsed.TotalSeconds)s. Exact cache hit = $env:CACHE_HIT."
         Write-Host $summary

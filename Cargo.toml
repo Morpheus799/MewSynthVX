@@ -13,6 +13,10 @@ synth-profile = []
 acoustic-diagnostic = []
 
 [[bin]]
+name = "mewsynthvx-cli"
+path = "src/agent_cli.rs"
+
+[[bin]]
 name = "mewsynthvx-synth"
 path = "src/synthesis_cli.rs"
 
