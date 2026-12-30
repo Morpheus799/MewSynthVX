@@ -13,6 +13,7 @@ mod project_import;
 mod project_drop;
 mod project_save;
 mod recovery;
+mod agent;
 mod transport_preferences;
 mod voice;
 mod sv1_mode_switch;
@@ -122,7 +123,7 @@ pub struct App {
     pub allow_close: bool,
     pub status: String,
     context: Context,
-    bridge: crate::agent_bridge::Bridge,
+    pub(crate) bridge: crate::agent_bridge::Bridge,
     settings_path: Option<PathBuf>,
     last_layout: String,
     last_preferences: Option<String>,
@@ -148,23 +149,20 @@ impl App {
         &self.context
     }
 
-    fn poll_agent_bridge(&mut self, ctx: &Context) {
-        if let Err(e) = self.bridge.configure(self.preferences.agent_bridge, ctx) {
-            self.error = Some(e);
-        }
-        if let Some(call) = self.bridge.next() {
-            let busy = self.recording.active() || self.recording.has_dialog()
-                || self.editor.is_editing() || self.gesture.is_some() || self.group_gesture.is_some()
-                || self.pending.is_some() || self.lyric.is_some() || self.fill_lyrics.is_some()
-                || self.rename.is_some() || self.project_import.is_some() || self.midi_import.is_some()
-                || self.audio_drag.is_some() || self.audio_import.is_some() || self.dropped_project.is_some()
-                || self.bpm_edit.is_some() || self.time_edit.is_some() || self.settings || self.about || self.updater.visible()
-                || self.voice_manager || self.instrument_manager || self.instrument_mixer || self.unison_split.is_some() || self.modify_dialog.is_some()
-                || self.control_presets.is_naming() || self.preset_library.is_naming()
-                || self.synthesis.context_import.dialog.is_some() || self.rocoflex.owns_keyboard(ctx)
-                || self.error.is_some() || self.scripts.has_dialog() || Popup::is_any_open(ctx);
-            call.answer(&mut self.editor, &self.synthesis, busy);
-        }
+    fn agent_busy(&self, ctx: &Context) -> bool {
+        self.allow_close || self.recording.active() || self.recording.has_dialog()
+            || self.editor.is_editing() || self.gesture.is_some() || self.group_gesture.is_some()
+            || self.pending.is_some() || self.lyric.is_some() || self.fill_lyrics.is_some()
+            || self.rename.is_some() || self.project_import.is_some() || self.midi_import.is_some()
+            || self.audio_drag.is_some() || self.audio_import.is_some() || self.dropped_project.is_some()
+            || self.bpm_edit.is_some() || self.time_edit.is_some() || self.settings || self.about || self.updater.visible()
+            || self.voice_manager || self.instrument_manager || self.instrument_mixer || self.unison_split.is_some() || self.modify_dialog.is_some()
+            || self.control_presets.is_naming() || self.preset_library.is_naming()
+            || self.synthesis.context_import.dialog.is_some() || self.rocoflex.owns_keyboard(ctx)
+            || self.error.is_some() || self.scripts.has_dialog() || Popup::is_any_open(ctx)
+            || self.first_run.is_some() || self.version_prompt.is_some() || self.seek_measure.is_some()
+            || self.extract_notes.is_some() || self.pending_open_dialog.is_some() || self.confirm_clear_cache
+            || self.missing_external_project.is_some() || self.ara_bridge_dialog
     }
 
     /// Menu, transport, workspace and status bar filling `ui`. Also used to render
@@ -840,6 +838,7 @@ impl App {
             ui::extract_notes::show(self, &ctx);
             ui::midi_import::show(self, &ctx);
         }
+        self.agent_approval(&ctx);
         self.view_pan.end_frame(&ctx);
         ui::piano::end_keyboard_frame(self, &ctx);
         ui::piano::end_pitch_frame(self, &ctx);

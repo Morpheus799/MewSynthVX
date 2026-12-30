@@ -150,7 +150,7 @@ fn toggle_label(key: &str) -> Result<&'static str,String> {
 }
 
 /// Writes a singer selection into a reference's `database` object; `None` clears it.
-pub(super) fn write_singer(
+pub(crate) fn write_singer(
     database: &mut serde_json::Value,
     singer: Option<(&str, &str, VoiceRevision, VoiceFamily)>,
 ) {

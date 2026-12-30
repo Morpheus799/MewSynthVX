@@ -246,6 +246,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ),
         &mut app.view.arrangement,
         beats(app.editor.project.end()) + 32.0,
+        app.bridge.activity(&app.editor).as_ref(),
         viewport_hovered,
         &[],
     );

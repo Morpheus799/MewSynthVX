@@ -25,6 +25,9 @@ pub(super) fn target(ui: &Ui, target: Target) {
 
 pub(crate) fn show(app: &App, ui: &mut Ui) {
     let mut bar = paint::Bar::new(ui, super::synthesis::status(app), app.preferences.show_shortcuts);
+    if let Some(activity) = app.bridge.activity(&app.editor) {
+        bar.agent(&super::agent_activity::label(&activity, &app.editor.project.time), super::agent_activity::color(&activity));
+    }
     let hovered = ui.data(|data| data.get_temp::<Target>(Id::new("status-target")));
     let pan = app.view_pan.target();
     let hovered = match pan {

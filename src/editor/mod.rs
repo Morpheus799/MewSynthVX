@@ -43,6 +43,7 @@ mod sv1_defaults;
 mod time_events;
 mod transport;
 mod voice;
+pub(crate) use voice::write_singer;
 mod vocal_modes;
 mod voice_presets;
 pub use group_tools::VoicePreset;
@@ -75,6 +76,8 @@ pub struct SelectionState {
     pub group_anchor:Option<(EntityId,EntityId)>,
 }
 pub struct Editor {
+    /// Per-open handle: independent from the project file UUID and process-local entity counters.
+    pub project_id: uuid::Uuid,
     pub instance: EntityId,
     pub project: Project,
     pub track: EntityId,
@@ -102,6 +105,7 @@ impl Editor {
         let reference = track.visible_references().next().map(|r| r.id);
         let track_id=track.id;
         Self {
+            project_id: uuid::Uuid::new_v4(),
             instance: new_id(),
             track: track.id,
             reference,

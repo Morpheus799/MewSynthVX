@@ -3,8 +3,7 @@ use eframe::egui::Ui;
 use super::widgets::{toggle, section};
 
 pub(super) fn show(app:&mut App,ui:&mut Ui) {
-    section(ui, crate::i18n::t("Automation"));
-    toggle(ui, crate::i18n::t("Enable Local Agent Bridge"), &mut app.preferences.agent_bridge);
+    super::automation::show(&mut app.bridge, &mut app.preferences, ui);
     section(ui, crate::i18n::t("Synthesis"));
     let mut settings=app.synthesis.library.settings.experiments;
     let before=settings;

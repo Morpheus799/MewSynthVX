@@ -8,6 +8,7 @@ mod checkbox;
 mod pages;
 mod executables;
 mod experiments;
+mod automation;
 mod diagnostics;
 mod override_controls;
 mod vocoder;

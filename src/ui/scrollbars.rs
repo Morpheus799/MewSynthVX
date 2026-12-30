@@ -1,12 +1,13 @@
 use crate::ui::{state::Viewport, theme::*};
 use eframe::egui::*;
 
-pub fn horizontal(
+pub(crate) fn horizontal(
     ui: &mut Ui,
     id: &'static str,
     rect: Rect,
     view: &mut Viewport,
     project_end: f64,
+    activity: Option<&crate::agent_bridge::Activity>,
     viewport_hovered: bool,
     overlay: &[Shape],
 ) {
@@ -38,6 +39,11 @@ pub fn horizontal(
             MUTED()
         },
     );
+    if let Some(activity) = activity {
+        super::agent_activity::paint(ui, rect, activity, |beat| {
+            rect.left() + ((beat - view.min_start) / total) as f32 * rect.width()
+        });
+    }
     if response.dragged_by(PointerButton::Primary) {
         view.start = (view.start + response.drag_delta().x as f64 / span as f64 * max_start)
             .clamp(view.min_start, view.min_start + max_start);

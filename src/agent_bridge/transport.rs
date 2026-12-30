@@ -16,7 +16,7 @@ use std::{
 };
 
 const POLL: Duration = Duration::from_millis(100);
-const REQUEST_LIMIT: u64 = 32 * 1024;
+pub(super) const REQUEST_LIMIT: u64 = 640 * 1024;
 
 pub(super) struct Host {
     pub calls: mpsc::Receiver<Call>,
@@ -24,7 +24,11 @@ pub(super) struct Host {
     worker: Option<thread::JoinHandle<()>>,
 }
 impl Host {
-    pub fn start(ctx: Context) -> io::Result<Self> {
+    pub fn start(
+        ctx: Context,
+        permission: super::Permission,
+        audio_enabled: bool,
+    ) -> io::Result<Self> {
         let config = mewsynthvx::platform::settings_directory().map_err(io::Error::other)?;
         if !config.is_absolute() {
             return Err(io::Error::other("Local config directory required"));
@@ -47,8 +51,10 @@ impl Host {
             .create(true)
             .truncate(false)
             .open(lock_path)?;
-        lock.try_lock()
-            .map_err(|_| io::Error::other("Another MewSynthVX window owns the agent bridge"))?;
+        lock.try_lock().map_err(|error| match error {
+            fs::TryLockError::WouldBlock => io::Error::from(io::ErrorKind::WouldBlock),
+            fs::TryLockError::Error(error) => error,
+        })?;
         for child in ["requests", "responses"] {
             private_dir(&root.join(child))?;
         }
@@ -58,7 +64,9 @@ impl Host {
         let cancel = stop.clone();
         let (send, calls) = mpsc::sync_channel(1);
         let descriptor = root.join("host.json");
-        let announcement = json!({"protocolVersion":3,"host":"rynthv","sessionId":session,
+        let announcement = json!({"protocolVersion":3,"host":"MewSynthVX","sessionId":session,
+            "product":"MewSynthVX","appVersion":crate::VERSION_NAME,"versionNumber":crate::VERSION_NUMBER,"permission":permission,
+            "audioEnabled":audio_enabled,
             "token":token,"capabilities":capabilities::manifest()});
         publish(&descriptor, &announcement)?;
         let cleanup = descriptor.clone();
@@ -92,7 +100,7 @@ impl Drop for Host {
     }
 }
 
-fn plain(path: &Path, dir: bool) -> io::Result<fs::Metadata> {
+pub(crate) fn plain(path: &Path, dir: bool) -> io::Result<fs::Metadata> {
     let m = fs::symlink_metadata(path)?;
     #[cfg(windows)]
     {
@@ -106,7 +114,7 @@ fn plain(path: &Path, dir: bool) -> io::Result<fs::Metadata> {
     }
     Ok(m)
 }
-fn private_dir(path: &Path) -> io::Result<()> {
+pub(crate) fn private_dir(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     let created = {
         use std::os::unix::fs::DirBuilderExt;
@@ -128,11 +136,14 @@ fn private_dir(path: &Path) -> io::Result<()> {
     super::windows::restrict_directory(path)?;
     Ok(())
 }
-fn publish(path: &Path, value: &Value) -> io::Result<()> {
+pub(crate) fn publish(path: &Path, value: &Value) -> io::Result<()> {
     let data = serde_json::to_vec(value)?;
     if data.len() > 256 * 1024 {
         return Err(io::Error::other("Bridge response too large"));
     }
+    publish_bytes(path, &data)
+}
+pub(super) fn publish_bytes(path: &Path, data: &[u8]) -> io::Result<()> {
     let tmp = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -142,7 +153,7 @@ fn publish(path: &Path, value: &Value) -> io::Result<()> {
         options.mode(0o600);
     }
     let mut file = options.open(&tmp)?;
-    let written = file.write_all(&data);
+    let written = file.write_all(data);
     drop(file);
     let result = written.and_then(|()| fs::rename(&tmp, path));
     if result.is_err() {
@@ -190,11 +201,11 @@ fn service(
         if sweep.is_none_or(|t| t.elapsed().as_secs() >= 30) {
             seen.retain(|_, until| *until > now());
             if let Ok(entries) = fs::read_dir(&responses) {
-                for path in entries
-                    .flatten()
-                    .map(|e| e.path())
-                    .filter(|p| id_of(p).is_some())
-                {
+                for path in entries.flatten().map(|e| e.path()).filter(|p| {
+                    id_of(p).is_some()
+                        || (p.extension().is_some_and(|e| e == "cancel")
+                            && id_of(&p.with_extension("json")).is_some())
+                }) {
                     if stop.load(Ordering::Acquire) {
                         return;
                     }
@@ -237,6 +248,11 @@ fn service(
             if seen.contains_key(&id) || out.exists() {
                 continue;
             }
+            let cancel_path = out.with_extension("cancel");
+            let cancelled = q.cancelled.clone();
+            if cancel_path.exists() {
+                cancelled.store(true, Ordering::Release)
+            }
             let value = if !q.live() {
                 error(&id, session, EXPIRED)
             } else if seen.len() >= 2048 {
@@ -255,16 +271,25 @@ fn service(
                 }
                 ctx.request_repaint();
                 loop {
-                    if stop.load(Ordering::Acquire) {
-                        return;
-                    }
+                    // Drain a cancellation reply before shutting down the old session.
                     match rx.recv_timeout(POLL) {
                         Ok(v) => break v,
                         Err(mpsc::RecvTimeoutError::Disconnected) => return,
-                        Err(mpsc::RecvTimeoutError::Timeout) => ctx.request_repaint(),
+                        Err(mpsc::RecvTimeoutError::Timeout) if stop.load(Ordering::Acquire) => {
+                            return;
+                        }
+                        Err(mpsc::RecvTimeoutError::Timeout) => {
+                            if cancel_path.exists() {
+                                cancelled.store(true, Ordering::Release)
+                            }
+                            ctx.request_repaint()
+                        }
                     }
                 }
             };
+            if cancelled.load(Ordering::Acquire) {
+                let _ = fs::remove_file(cancel_path);
+            }
             if publish(&out, &value).is_err() {
                 let _ = publish(
                     &out,

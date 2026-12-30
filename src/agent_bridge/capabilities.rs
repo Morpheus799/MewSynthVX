@@ -63,12 +63,110 @@ const ACTIONS: &[Action] = &[
         &[],
         &[],
     ),
+    action(
+        "query",
+        "render_audio_range",
+        "Get a temporary 48 kHz stereo PCM16 WAV with explicit audio permission. Choose startBar/endBar (1-based, end exclusive) OR startSeconds/endSeconds (absolute). mode=mix omits trackIndex. vocal, dry (vocal without effects), instrument require trackIndex. Honors mute/solo. paddingMs applies to both ends. Default delivery=file, use audio for MCP audio content. No duration cap. Prefer file for long recordings. Pass revision to guard against edits.",
+        &["mode"],
+        &[
+            "trackIndex",
+            "startBar",
+            "endBar",
+            "startSeconds",
+            "endSeconds",
+            "paddingMs",
+            "format",
+            "delivery",
+            "revision",
+        ],
+        &[],
+    ),
+    action(
+        "query",
+        "list_projects",
+        "List open projects in tab order, including the active project, unsaved states and per-open IDs.",
+        &[],
+        &[],
+        &[],
+    ),
+    action(
+        "query",
+        "select_project",
+        "Bind this MCP connection to a projectId from list_projects. Does not activate any GUI tab.",
+        &["projectId"],
+        &[],
+        &[],
+    ),
     action("query", "ping", "Check the running editor.", &[], &[], &[]),
     action(
         "query",
         "get_project",
         "Read the current project summary.",
         &[],
+        &[],
+        &["run_script"],
+    ),
+    action(
+        "query",
+        "get_editor_context",
+        "Current track, group, selected notes and playhead.",
+        &[],
+        &[],
+        &[],
+    ),
+    action(
+        "query",
+        "list_voices",
+        "Loadable local singers and vocal modes.",
+        &[],
+        PAGE,
+        &[],
+    ),
+    action(
+        "query",
+        "get_parameters",
+        "Available standard vocal curves and their ranges.",
+        &[],
+        &[],
+        &[],
+    ),
+    action(
+        "query",
+        "get_synthesis_status",
+        "Read synthesis activity and error flags.",
+        &[],
+        &[],
+        &[],
+    ),
+    action(
+        "query",
+        "get_rendered_vocal_pitch",
+        "Current vocal pitch frames in MIDI semitones and absolute seconds.",
+        GROUP,
+        PAGE,
+        &[],
+    ),
+    action(
+        "query",
+        "get_rendered_phonemes",
+        "Current phonemes and timing in absolute seconds.",
+        GROUP,
+        PAGE,
+        &[],
+    ),
+    action(
+        "query",
+        "preview_script",
+        "Run synchronous JavaScript on a disposable copy.",
+        &["code"],
+        &[],
+        &[],
+    ),
+    action(
+        "command",
+        "run_script",
+        "Apply validated vocal edits in one undo step.",
+        &["code"],
         &[],
         &[],
     ),
@@ -170,7 +268,11 @@ const ACTIONS: &[Action] = &[
     ),
 ];
 
+pub(super) const CODE_LIMIT: usize = 256 * 1024;
 enum Field {
+    Choice(&'static [&'static str]),
+    Code,
+    Seconds,
     Integer(u64, u64),
     Number(f64, f64),
     Text(usize, usize),
@@ -178,6 +280,14 @@ enum Field {
 }
 fn field(name: &str) -> Field {
     match name {
+        "mode" => Field::Choice(&["vocal", "dry", "mix", "instrument"]),
+        "delivery" => Field::Choice(&["file", "audio"]),
+        "format" => Field::Choice(&["wav"]),
+        "projectId" => Field::Text(36, 36),
+        "revision" => Field::Text(1, 128),
+        "paddingMs" => Field::Integer(0, 5000),
+        "startSeconds" | "endSeconds" => Field::Seconds,
+        "code" => Field::Code,
         "gainDecibel" => Field::Number(-48., 12.),
         "pan" => Field::Number(-1., 1.),
         "pitch" => Field::Integer(0, 127),
@@ -192,6 +302,11 @@ fn field(name: &str) -> Field {
 impl Field {
     fn schema(&self) -> Value {
         match self {
+            Self::Seconds => json!({"type":"number","minimum":0}),
+            Self::Choice(values) => json!({"type":"string","enum":values}),
+            Self::Code => {
+                json!({"type":"string","minLength":1,"maxLength":CODE_LIMIT,"maxBytes":CODE_LIMIT})
+            }
             Self::Integer(lo, hi) => json!({"type":"integer","minimum":lo,"maximum":hi}),
             Self::Number(lo, hi) => json!({"type":"number","minimum":lo,"maximum":hi}),
             Self::Text(lo, hi) => json!({"type":"string","minLength":lo,"maxLength":hi}),
@@ -200,6 +315,11 @@ impl Field {
     }
     fn accepts(&self, v: &Value) -> bool {
         match *self {
+            Self::Seconds => v.as_f64().is_some_and(|v| v.is_finite() && v >= 0.),
+            Self::Choice(values) => v.as_str().is_some_and(|s| values.contains(&s)),
+            Self::Code => v.as_str().is_some_and(|s| {
+                !s.trim().is_empty() && s.len() <= CODE_LIMIT && !s.contains('\0')
+            }),
             Self::Integer(lo, hi) => v.as_u64().is_some_and(|n| (lo..=hi).contains(&n)),
             Self::Number(lo, hi) => v.as_f64().is_some_and(|n| (lo..=hi).contains(&n)),
             Self::Text(lo, hi) => v.as_str().is_some_and(|s| {

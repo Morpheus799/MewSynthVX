@@ -44,6 +44,9 @@ pub fn paint(app: &App, ui: &Ui, track: u64, reference: u64, region: Rect, canva
 
 /// Paints pending synthesis ranges and an active progress indicator along the timeline axis.
 pub fn paint_ruler(app: &App, ui: &Ui, ruler: Rect, view: &super::state::Viewport) {
+    if let Some(activity) = app.bridge.activity(&app.editor) {
+        super::agent_activity::paint(ui, ruler, &activity, |beat| timeline::x_at(ruler, view, beat));
+    }
     if !app.preferences.show_rendering_animation {
         return;
     }

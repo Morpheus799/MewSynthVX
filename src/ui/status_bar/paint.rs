@@ -41,6 +41,11 @@ impl<'a> Bar<'a> {
         );
     }
 
+    pub fn agent(&mut self, label: &str, color: Color32) {
+        self.text(label, color);
+        self.cursor.x += 16.0;
+    }
+
     pub fn context(&mut self, title: &str) {
         self.text(i18n::t(title), theme::TEXT());
         self.cursor.x += 20.0;

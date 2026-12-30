@@ -1,4 +1,6 @@
 pub mod about;
+pub(crate) mod agent_approval;
+pub(crate) mod agent_activity;
 pub mod arrangement;
 pub(crate) mod status_bar;
 pub mod arrangement_tracks;
