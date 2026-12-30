@@ -55,7 +55,7 @@ pub(super) struct Playback {
 }
 
 impl Playback {
-    pub fn new(repaint: eframe::egui::Context) -> Self {
+    pub fn new(repaint: eframe::egui::Context, offline:bool) -> Self {
         let (tx, rx) = mpsc::channel();
         let (midi_tx, midi_rx) = mpsc::channel();
         let state = Arc::new(Mutex::new(Snapshot::default()));
@@ -67,7 +67,7 @@ impl Playback {
         let looping = LoopControl::default();
         let output_looping = looping.clone();
         let midi_repaint = repaint.clone();
-        if let Err(error) = thread::Builder::new()
+        if !offline && let Err(error) = thread::Builder::new()
             .name("audio-control".into())
             .spawn(move || {
                 worker::run(

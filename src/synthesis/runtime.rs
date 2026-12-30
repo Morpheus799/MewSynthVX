@@ -18,6 +18,7 @@ mod pitch_preview;
 mod routing;
 mod rocoflex;
 mod transport;
+mod tabs;
 mod visuals;
 mod voices;
 mod worker;
@@ -45,7 +46,7 @@ use std::{
 pub enum VoiceState {
     Unloaded,
     Loading,
-    Loaded(Box<VoiceInventory>),
+    Loaded(std::sync::Arc<VoiceInventory>),
     Failed(String),
 }
 
@@ -64,6 +65,8 @@ pub struct Runtime {
     pub instrumentals: super::instrumental::AudioLibrary,
     pub recording_error: Option<String>,
     voices: BTreeMap<VoiceSelection, voices::VoiceSlot>,
+    shared_voices: BTreeMap<VoiceSelection, std::sync::Weak<VoiceInventory>>,
+    background: bool,
     routes: BTreeMap<OwnerId, VoiceSelection>,
     binding_errors: BTreeMap<OwnerId, String>,
     pending_voices: BTreeSet<OwnerId>,
@@ -97,7 +100,10 @@ pub struct Runtime {
 
 impl Runtime {
     pub fn new(repaint: eframe::egui::Context) -> Self {
-        let library=VoiceLibrary::new(repaint.clone());
+        Self::with_library(repaint.clone(),VoiceLibrary::new(repaint),false)
+    }
+
+    fn with_library(repaint:eframe::egui::Context,library:VoiceLibrary,background:bool)->Self {
         let instruments=super::instruments::Instruments::deferred(library.settings.instruments.clone());
         Self {
             instruments,
@@ -114,6 +120,8 @@ impl Runtime {
             instrumentals: super::instrumental::AudioLibrary::default(),
             recording_error: None,
             voices: BTreeMap::new(),
+            shared_voices: BTreeMap::new(),
+            background,
             routes: BTreeMap::new(),
             binding_errors: BTreeMap::new(),
             pending_voices: BTreeSet::new(),
@@ -123,7 +131,7 @@ impl Runtime {
             track_gains: BTreeMap::new(),
             last_audio_generation: 0,
             metronome: metronome::MetronomeState::default(),
-            playback: playback::Playback::new(repaint.clone()),
+            playback: playback::Playback::new(repaint.clone(),background),
             output: None,
             export_owners: Vec::new(),
             visuals: BTreeMap::new(),
@@ -203,6 +211,7 @@ impl Runtime {
         self.voices.get(key).and_then(|v| v.elapsed)
     }
     pub fn reload_voice(&mut self, key: &VoiceSelection) {
+        self.shared_voices.remove(key);
         if let Some(voice) = self.voices.remove(key) {
             self.morphs.forget_voice(voice.plan.requests.keys().copied());
             self.effects.forget_sources(voice.plan.requests.keys().copied());

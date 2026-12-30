@@ -43,6 +43,10 @@ impl App {
         };
         let Some(path) = target else { return false };
 
+        if self.tab_for_path(&path).is_some_and(|id|id!=self.editor.project_id){
+            self.error=Some(t("This file is already open in another tab.").into());
+            return false;
+        }
         if self.migration_source.as_deref().is_some_and(|source| {
             crate::synthesis::settings::SynthesisSettings::canonical_same(source, &path)
         }) {
@@ -56,6 +60,7 @@ impl App {
                 self.preferences.remember_project(&path);
                 if !omits_tracks {
                     self.editor.mark_saved();
+                    self.recovery.clear();
                     self.migration_source = None;
                     self.path = Some(path);
                 }

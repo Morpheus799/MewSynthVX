@@ -300,6 +300,7 @@ impl Runtime {
             self.context_import = super::ContextImport::default();
         }
         self.voices.clear();
+        self.shared_voices.clear();
         self.last_voice_polled = None;
         self.export_owners.clear();
         self.stats = CacheStats::default();

@@ -115,7 +115,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         pos2(rect.left(), header.bottom() + time_height),
         pos2(body.left(), body.bottom()),
     );
-    let scroll_id = Id::new("track-scroll");
+    let scroll_id = Id::new(("track-scroll",app.editor.instance));
     let vertical = if app.view_pan.is_active() {
         pan.y
     } else if ui.rect_contains_pointer(header_scroll) {

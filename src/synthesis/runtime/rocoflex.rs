@@ -155,6 +155,8 @@ impl Entry {
 }
 
 impl Runtime {
+    pub(super) fn background_provider(&self)->Option<Provider> { self.morphs.provider.clone() }
+
     pub fn set_rocoflex_provider(&mut self, provider: Option<Provider>) {
         if self.morphs.provider == provider { return; }
         if self.morphs.provider.is_some() != provider.is_some() { self.last_revision = None; }

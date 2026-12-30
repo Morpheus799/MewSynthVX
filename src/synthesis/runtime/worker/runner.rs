@@ -25,6 +25,7 @@ use std::{
 
 #[expect(clippy::too_many_arguments, reason = "Worker boundary forwards separate model resources, event channels and cancellation state")]
 pub(super) fn run(
+    shared: Option<Arc<VoiceInventory>>,
     path: PathBuf,
     dictionaries: PathBuf,
     phone_conversion: Option<PathBuf>,
@@ -49,13 +50,14 @@ pub(super) fn run(
         }
     };
     let started = Instant::now();
-    let inventory=match VoiceInventory::load_with_vocoder(&path, r2_vocoder_required, r2_vocoder_source.as_ref(), duration_model) {
-        Ok(inventory)=>inventory,
+    let fresh = shared.is_none();
+    let inventory=if let Some(inventory)=shared { inventory }else{match VoiceInventory::load_with_vocoder(&path, r2_vocoder_required, r2_vocoder_source.as_ref(), duration_model) {
+        Ok(inventory)=>Arc::new(inventory),
         Err(error)=>{
             let _=events.send(Event::Voice {state:VoiceState::Failed(error.to_string()),elapsed:started.elapsed()});
             return;
         },
-    };
+    }};
     if inventory.standard.is_some(){
         super::standard::run(inventory,commands,events,alive,control,started);
         return;
@@ -97,6 +99,7 @@ pub(super) fn run(
             frontend.set_dictionary_voice(&database_id, &version);
             Ok(frontend)
         });
+    if fresh && let Some(inventory) = Arc::get_mut(&mut inventory) {
     if let Ok(frontend)=&frontend && let Some(identity)=frontend.conversion_identity() {
         inventory.source_identity.push_str(":phone-conversion:");
         inventory.source_identity.push_str(identity);
@@ -105,10 +108,11 @@ pub(super) fn run(
         let conversion = frontend.as_ref().ok().and_then(|frontend| frontend.conversion_identity());
         crate::synthesis::voice::cache_identity::prepared(&voice, config, &dictionaries, conversion).ok()
     });
+    }
     let cache_identity = inventory.cache_identity.clone();
     if events
         .send(Event::Voice {
-            state: VoiceState::Loaded(Box::new(inventory)),
+            state: VoiceState::Loaded(inventory),
             elapsed: started.elapsed(),
         })
         .is_err()

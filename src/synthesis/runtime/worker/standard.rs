@@ -2,16 +2,16 @@ use std::{sync::{Arc,atomic::{AtomicBool,Ordering},mpsc::{Receiver,RecvTimeoutEr
 use super::{Command,Event,state::WorkState,visuals::{self,DiskLookup}};
 use crate::synthesis::{disk_cache,voice::VoiceInventory,runtime::{VoiceState,events::Events,control::Control},render_cache::Completion,rendered::PhonemeSnapshot,execution,engine::standard::StandardRenderer};
 
-pub(super) fn run(mut inventory:VoiceInventory,commands:Receiver<Command>,events:Events,alive:Arc<AtomicBool>,control:Arc<Control>,started:Instant) {
+pub(super) fn run(mut inventory:Arc<VoiceInventory>,commands:Receiver<Command>,events:Events,alive:Arc<AtomicBool>,control:Arc<Control>,started:Instant) {
     let descriptor=inventory.standard.as_ref().expect("STD inventory").clone();
-    inventory.cache_identity = crate::synthesis::voice::cache_identity::standard(&descriptor).ok();
+    if let Some(first)=Arc::get_mut(&mut inventory) { first.cache_identity = crate::synthesis::voice::cache_identity::standard(&descriptor).ok(); }
     let voice_tag = inventory.cache_identity.as_ref().map(|identity| {
         format!("std:{}:{}:{}:{}", descriptor.database_id, descriptor.configuration.name, descriptor.configuration.version, identity)
     });
     if !alive.load(Ordering::Acquire) { return; }
     let mut renderer=match StandardRenderer::from_voice(descriptor) {Ok(renderer)=>renderer,Err(error)=>{let _=events.send(Event::Voice {state:VoiceState::Failed(error.to_string()),elapsed:started.elapsed()});return;}};
     if !alive.load(Ordering::Acquire) { return; }
-    if events.send(Event::Voice {state:VoiceState::Loaded(Box::new(inventory)),elapsed:started.elapsed()}).is_err(){return;}
+    if events.send(Event::Voice {state:VoiceState::Loaded(inventory),elapsed:started.elapsed()}).is_err(){return;}
     let _=events.send(Event::Ready);
     let mut state=WorkState::new();
     while alive.load(Ordering::Acquire) {

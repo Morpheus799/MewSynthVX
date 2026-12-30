@@ -44,6 +44,9 @@ macro_rules! unassigned {
 
 pub(crate) const ALL: &[Shortcut] = &[
     shortcut!("new", "File", "New", N, true, false, false),
+    shortcut!("close_tab", "File", "Close Project", W, true, false, false),
+    shortcut!("next_tab", "File", "Next Project", Tab, true, false, false),
+    shortcut!("previous_tab", "File", "Previous Project", Tab, true, true, false),
     shortcut!("open", "File", "Open...", O, true, false, false),
     shortcut!("save", "File", "Save", S, true, false, false),
     shortcut!("save-as", "File", "Save As...", S, true, true, false),

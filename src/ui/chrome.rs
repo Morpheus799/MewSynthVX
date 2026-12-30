@@ -418,6 +418,11 @@ pub fn shortcuts(app: &mut App, ctx: &Context) {
         }
         return;
     }
+    if !app.host.is_plugin(){
+        if command(Key::Tab,shift){app.cycle_tab(true);return}
+        if command(Key::Tab,ctrl){app.cycle_tab(false);return}
+        if command(Key::W,ctrl){app.close_tab(app.editor.project_id,ctx);return}
+    }
     if command(Key::S, shift) {
         app.save_project(true);
     } else if command(Key::S, ctrl) {

@@ -103,7 +103,10 @@ impl Runtime {
                 let dictionaries = self.library.settings.phoneme_directory(entry)
                     .filter(|p| p.is_dir())
                     .ok_or(crate::i18n::t("PHONEME_DATA_REQUIRED"))?;
+                let shared=self.shared_voices.get(&key).and_then(std::sync::Weak::upgrade)
+                    .filter(|v|v.directory==entry.directory);
                 worker::Worker::spawn(
+                    shared,
                     entry.directory.clone(),
                     dictionaries,
                     self.library.settings.converter_for(entry)?.map(ToOwned::to_owned),

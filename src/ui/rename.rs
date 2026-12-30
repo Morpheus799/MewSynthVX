@@ -29,6 +29,10 @@ pub fn show(app: &mut App, ctx: &Context) {
     }
 }
 
+pub(crate) fn commit(app:&mut App) {
+    if let Some(rename)=app.rename.take(){finish(app,rename)}
+}
+
 fn finish(app: &mut App, rename: Rename) {
     let text = rename.text.trim();
     if text.is_empty() {

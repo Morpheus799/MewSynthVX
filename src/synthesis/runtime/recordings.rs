@@ -23,6 +23,7 @@ impl Runtime {
     }
 
     pub(super) fn refresh_playback(&self) {
+        if self.background { return; }
         let mut pending = self.recordings.pending.clone();
         let mut end = self.recordings.end.max(self.piano.as_ref().map_or(0, |piano| piano.end_frame()));
         let plan = self.planner.plan();

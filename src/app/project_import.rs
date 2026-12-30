@@ -531,13 +531,11 @@ impl App {
             MidiImportMode::NewProject => {
                 self.stop_midi_recording(false);
                 self.scripts.stop();
-                self.synthesis.reset_project();
-                self.rocoflex.clear();
-                self.language_detection = Default::default();
-                self.migration_source = (saved_path.is_none() && converted.needs_sv1_migration())
+                let migration_source = (saved_path.is_none() && converted.needs_sv1_migration())
                     .then(|| source.clone());
-                self.editor = Editor::new(converted.project);
-                self.restore_transport_choices();
+                self.install_editor(Editor::new(converted.project),false);
+                self.rocoflex.clear();
+                self.migration_source=migration_source;
                 if saved_path.is_none() && (mark_imported_on_open || modified_on_open) {
                     self.editor.mark_imported();
                 }

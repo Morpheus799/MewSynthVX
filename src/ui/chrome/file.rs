@@ -10,6 +10,13 @@ pub(super) fn menu(app: &mut App, ui: &mut Ui, ctx: &Context) {
         app.request_file(FileAction::Open, ctx);
     }
     recent_menu(app, ui, ctx);
+    if !app.host.is_plugin() {
+        if item(ui,crate::i18n::t("Close Project"),"Ctrl+W",true){
+            app.close_tab(app.editor.project_id,ctx);
+        }
+        if item(ui,crate::i18n::t("Next Project"),"Ctrl+Tab",true){app.cycle_tab(false)}
+        if item(ui,crate::i18n::t("Previous Project"),"Ctrl+Shift+Tab",true){app.cycle_tab(true)}
+    }
     ui.separator();
     if item(ui, crate::i18n::t("Save"), "Ctrl+S", true) {
         app.save_project(false);

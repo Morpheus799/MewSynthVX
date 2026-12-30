@@ -45,7 +45,7 @@ pub(super) fn end_frame(app: &mut App, ctx: &Context) {
     }
     if rename.focus && rename.shown_frame.is_none() {
         app.view.arrangement_collapsed = false;
-        ctx.data_mut(|d| d.insert_temp(Id::new("track-scroll"), index as f32 * 56.0));
+        ctx.data_mut(|d| d.insert_temp(Id::new(("track-scroll",app.editor.instance)), index as f32 * 56.0));
         rename.shown_frame = Some(frame);
         ctx.request_repaint();
     } else if let Some(rename) = app.rename.take() {

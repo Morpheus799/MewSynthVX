@@ -13,7 +13,10 @@ mod project_import;
 mod project_drop;
 mod project_save;
 mod recovery;
+mod tabs;
 mod agent;
+mod tab_bar;
+pub mod instance;
 mod transport_preferences;
 mod voice;
 mod sv1_mode_switch;
@@ -53,11 +56,13 @@ pub enum FileAction {
     Open,
     ImportMidi,
     Close,
+    CloseTab,
     OpenPath(PathBuf),
 }
 pub struct App {
     pub recording: Recording,
     pub editor: Editor,
+    tabs: tabs::Tabs,
     pub synthesis: synthesis::runtime::Runtime,
     pub view: ViewState,
     pub preferences: ui::settings::Preferences,
@@ -130,7 +135,7 @@ pub struct App {
     last_persist: Instant,
     recovery: recovery::RecoveryState,
     window_title: String,
-    pending_open_dialog: Option<mpsc::Receiver<Option<PathBuf>>>,
+    pending_open_dialog: Option<mpsc::Receiver<Option<Vec<PathBuf>>>>,
     pub host: Arc<crate::plugin::PluginHostBridge>,
     host_was_playing: bool,
     last_host_ticks: Option<i64>,
@@ -172,9 +177,14 @@ impl App {
         ui.painter().rect_filled(rect, 0, ui::theme::BACKGROUND());
         let menu = Rect::from_min_max(rect.min, pos2(rect.right(), rect.top() + 27.0));
         ui::chrome::menus(self, &mut ui::child(ui, menu, "menu"));
+        let transport_y=if self.host.is_plugin(){menu.bottom()}else{
+            let bar=Rect::from_min_size(menu.left_bottom(),vec2(rect.width(),30.));
+            self.project_bar(ui,bar);
+            bar.bottom()
+        };
         let transport = Rect::from_min_max(
-            pos2(rect.left(), menu.bottom()),
-            pos2(rect.right(), menu.bottom() + 44.0),
+            pos2(rect.left(), transport_y),
+            pos2(rect.right(), transport_y + 44.0),
         );
         ui::transport::show(self, &mut ui::child(ui, transport, "transport"));
         let status_height = if self.preferences.show_status_bar {
@@ -272,6 +282,7 @@ impl App {
         }
         let mut app = Self {
             recording: Recording::default(),
+            tabs: Default::default(),
             editor: Editor::new(blank_project(preferences.default_instrument_track)),
             synthesis,
             view,
@@ -352,6 +363,9 @@ impl App {
             ara_bridge_dialog: false,
             last_synced_plugin_revision: None,
         };
+        app.tabs.initial=Some(app.editor.project_id);
+        app.tabs.number_blank(app.editor.project_id);
+        app.tabs.order.push(app.editor.project_id);
         app.restore_transport_choices();
         app.sync_rendering_preferences(true);
         app.synthesis.set_metronome(app.preferences.metronome);
@@ -396,6 +410,7 @@ impl App {
         self.apply_loaded_project_state(project, path, remember_recent);
     }
     pub fn open_path(&mut self, path: PathBuf) {
+        if let Some(id)=self.tab_for_path(&path){self.activate_tab(id);return}
         self.stop_midi_recording(false);
         self.project_import=None;
         self.version_prompt = None;
@@ -467,43 +482,63 @@ impl App {
         }
     }
     pub fn request_file(&mut self, action: FileAction, ctx: &Context) {
+        if !self.host.is_plugin() {
+            if self.tabs_busy() {
+                if let FileAction::OpenPath(path)=action{self.tabs.incoming.push_back(path)}
+                else{self.status=crate::i18n::t("Finish the current operation first.").into()}
+                return
+            }
+            if matches!(action,FileAction::Close){self.cancel_quit()}
+        }
         self.stop_midi_recording(false);
         ui::piano::cancel_audition(self);
         ui::tempo_input::finish(self);
         self.time_edit = None;
         self.seek_measure = None;
+        ui::rename::commit(self);
         self.commit_lyric();
         self.fill_lyrics = None;
         self.modify_dialog = None;
         self.editor.finish();
-        if self.editor.dirty() {
+        if self.editor.dirty() && (self.host.is_plugin()||matches!(action,FileAction::Close|FileAction::CloseTab)) {
             self.pending = Some(action);
         } else {
             self.perform_file(action, ctx);
         }
     }
     pub(crate) fn perform_file(&mut self, action: FileAction, ctx: &Context) {
-        self.scripts.stop();
-        self.instrument_rewrite=None;
-        self.project_import=None;
-        self.midi_import = None;
-        self.gesture = None;
-        self.piano_anchor = ui::piano::AnchorSelection::default();
-                self.parameter_lane = Default::default();
-                self.phoneme_focus = None;
-        self.group_gesture = None;
-        self.audio_drag = None;
-        self.audio_import = None;
-        self.synthesis.instrumentals.finish_import();
-        self.view_pan.cancel(ctx);
-        self.rename = None;
-        self.time_edit = None;
-        self.seek_measure = None;
-        self.lyric = None;
-        self.fill_lyrics = None;
-        self.modify_dialog = None;
-        self.bpm_edit = None;
+        if !self.host.is_plugin(){
+            match &action{
+                FileAction::New=>{self.install_editor(Editor::new(blank_project(self.preferences.default_instrument_track)),true);return}
+                FileAction::CloseTab=>{self.drop_current();return}
+                FileAction::Close=>{self.continue_quit(ctx);return}
+                _=>{}
+            }
+        }
+        if self.host.is_plugin(){
+            self.scripts.stop();
+            self.instrument_rewrite=None;
+            self.project_import=None;
+            self.midi_import = None;
+            self.gesture = None;
+            self.piano_anchor = ui::piano::AnchorSelection::default();
+            self.parameter_lane = Default::default();
+            self.phoneme_focus = None;
+            self.group_gesture = None;
+            self.audio_drag = None;
+            self.audio_import = None;
+            self.synthesis.instrumentals.finish_import();
+            self.view_pan.cancel(ctx);
+            self.rename = None;
+            self.time_edit = None;
+            self.seek_measure = None;
+            self.lyric = None;
+            self.fill_lyrics = None;
+            self.modify_dialog = None;
+            self.bpm_edit = None;
+        }
         match action {
+            FileAction::CloseTab=>{},
             FileAction::New => {
                 self.recovery.clear();
                 self.language_detection = Default::default();
@@ -523,12 +558,12 @@ impl App {
                     let (tx, rx) = mpsc::channel();
                     let wake = ctx.clone();
                     let host = Arc::clone(&self.host);
+                    let single=host.is_plugin();
                     if std::thread::Builder::new()
                         .name("mewsynthvx-open-dialog".into())
                         .spawn(move || {
-                            let picked = rfd::FileDialog::new()
-                                .add_filter(&label, &extensions)
-                                .pick_file();
+                            let dialog = rfd::FileDialog::new().add_filter(&label, &extensions);
+                            let picked = if single {dialog.pick_file().map(|p|vec![p])}else{dialog.pick_files()};
                             let _ = tx.send(picked);
                             wake.request_repaint();
                             host.request_repaint();
@@ -618,13 +653,18 @@ impl App {
         self.project_import_dialogs(ctx);
         self.version_prompt_dialog(ctx);
         if let Some(action) = self.pending.clone() {
-            let title=match &action {FileAction::New=>crate::i18n::t("New..."),FileAction::Open|FileAction::OpenPath(_)=>crate::i18n::t("Open..."),FileAction::ImportMidi=>crate::i18n::t("Import..."),FileAction::Close=>crate::i18n::t("Quit...")};
-            match ui::prompt::unsaved(ctx,title) {
+            let title=match &action {
+                FileAction::New=>crate::i18n::t("New...").into(),
+                FileAction::Open|FileAction::OpenPath(_)=>crate::i18n::t("Open...").into(),
+                FileAction::ImportMidi=>crate::i18n::t("Import...").into(),
+                FileAction::Close|FileAction::CloseTab=>format!("{} · {}",crate::i18n::t(if matches!(action,FileAction::Close){"Quit..."}else{"Close Project"}),self.tab_name(self.editor.project_id)),
+            };
+            match ui::prompt::unsaved(ctx,&title) {
                 Some(ui::prompt::Choice::Save) if self.save_project(false)=>{
                     self.pending=None;self.perform_file(action,ctx);
                 }
                 Some(ui::prompt::Choice::Discard)=>{self.pending=None;self.perform_file(action,ctx);}
-                Some(ui::prompt::Choice::Cancel)=>{self.pending=None;}
+                Some(ui::prompt::Choice::Cancel)=>{self.pending=None;self.cancel_quit();}
                 _=>{}
             }
         }
@@ -683,7 +723,10 @@ impl App {
         self.stop_midi_recording(false);
         ui::piano::cancel_audition(self);
         self.sync_plugin_project_state();
-        self.recovery.clear();
+        if self.allow_close || self.host.is_plugin() {
+            self.recovery.clear();
+            for doc in self.tabs.parked.values_mut(){doc.recovery.clear()}
+        }
         self.persist_layout();
     }
 
@@ -692,9 +735,14 @@ impl App {
             return;
         };
         match rx.try_recv() {
-            Ok(Some(path)) => {
+            Ok(Some(paths)) => {
                 self.pending_open_dialog = None;
-                self.open_path(path);
+                if self.host.is_plugin(){
+                    if let Some(path)=paths.into_iter().next(){self.open_path(path)}
+                }else{
+                    self.tabs.incoming.extend(paths);
+                    self.context.request_repaint();
+                }
             }
             Ok(None) | Err(mpsc::TryRecvError::Disconnected) => {
                 self.pending_open_dialog = None;
@@ -708,6 +756,7 @@ impl App {
         let ctx = ui.ctx().clone();
         self.poll_plugin_host(&ctx);
         self.poll_open_dialog();
+        self.poll_tabs(&ctx);
         self.poll_agent_bridge(&ctx);
         ui::instruments::rewrite::poll(self,&ctx);
         if let Some(provider) = self.rocoflex.poll(&self.preferences.rocoflex, &ctx) {
@@ -733,7 +782,10 @@ impl App {
         if (self.voice_manager || self.instrument_manager) && !dropped.is_empty() {
             self.install_library_files(dropped, &ctx);
         } else if !self.rocoflex.owns_drop(&ctx) && let Some(path)=dropped.first() {
-            if dropped.len()!=1 {
+            if !self.host.is_plugin() && dropped.len()>1 && dropped.iter().all(|p| storage::ProjectFormat::from_path(p).is_some() || mewsynthvx::project_import::supports(p)) {
+                self.tabs.incoming.extend(dropped);
+                ctx.request_repaint();
+            } else if dropped.len()!=1 {
                 self.error=Some(crate::i18n::t("Please drop one file at a time.").into());
             } else if self.project_import.is_some() || self.dropped_project.is_some() || self.midi_import.is_some() || self.audio_import.is_some() || self.pending.is_some() {
                 self.error=Some(crate::i18n::t("A project import is already running.").into());

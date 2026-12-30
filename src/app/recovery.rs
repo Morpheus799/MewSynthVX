@@ -25,6 +25,7 @@ impl Default for RecoveryState {
 }
 
 impl RecoveryState {
+
     pub fn directory() -> Result<PathBuf, String> {
         mewsynthvx::platform::settings_directory().map(|dir| dir.join("recovery"))
     }
@@ -66,19 +67,29 @@ impl App {
 
     /// Periodically writes an `.rvp` recovery snapshot for dirty sessions and removes it once clean.
     pub(super) fn poll_recovery(&mut self) {
-        if !self.editor.dirty() {
-            self.recovery.clear();
+        self.recovery.poll(&self.editor);
+        for tab in self.tabs.parked.values_mut() {
+            tab.recovery.poll(&tab.editor);
+        }
+        if self.editor.dirty() || self.tabs.parked.values().any(|tab| tab.editor.dirty()) {
+            self.context.request_repaint_after(Duration::from_secs(5));
+        }
+    }
+}
+impl RecoveryState {
+    fn poll(&mut self, editor: &crate::editor::Editor) {
+        if !editor.dirty() {
+            self.clear();
             return;
         }
-        if self.editor.is_editing() || self.recovery.last_check.elapsed() < AUTOSAVE_INTERVAL {
+        if editor.is_editing() || self.last_check.elapsed() < AUTOSAVE_INTERVAL {
             return;
         }
-        self.recovery.last_check = Instant::now();
-        if self.recovery.active_file.is_some() && self.recovery.last_revision == self.editor.revision
-        {
+        self.last_check = Instant::now();
+        if self.active_file.is_some() && self.last_revision == editor.revision {
             return;
         }
-        let Ok(path) = self.recovery.snapshot_path() else {
+        let Ok(path) = self.snapshot_path() else {
             return;
         };
         if let Some(parent) = path.parent()
@@ -86,10 +97,10 @@ impl App {
         {
             return;
         }
-        let project = self.project_for_save();
+        let project = super::transport_preferences::snapshot(editor);
         if crate::storage::save(&path, &project).is_ok() {
-            self.recovery.active_file = Some(path);
-            self.recovery.last_revision = self.editor.revision;
+            self.active_file = Some(path);
+            self.last_revision = editor.revision;
         }
     }
 }

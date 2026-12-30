@@ -108,6 +108,7 @@ pub(super) struct Worker {
 impl Worker {
     #[expect(clippy::too_many_arguments, reason = "Worker boundary forwards separate model resources, event channels and cancellation state")]
     pub fn spawn(
+        shared: Option<Arc<crate::synthesis::voice::VoiceInventory>>,
         path: PathBuf,
         dictionaries: PathBuf,
         phone_conversion: Option<PathBuf>,
@@ -131,6 +132,7 @@ impl Worker {
             .spawn(move || {
                 let _wake = WakeOnExit(repaint.clone());
                 run(
+                    shared,
                     path,
                     dictionaries,
                     phone_conversion,

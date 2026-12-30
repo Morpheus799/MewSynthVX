@@ -128,6 +128,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
         || app.settings
         || app.about
         || app.error.is_some();
+    let other_dirty=app.has_dirty_background();
     let updater = &mut app.updater;
     if !updater.initialized {
         updater.initialize();
@@ -151,6 +152,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
         updater.ready = Some(dir);
     }
     if updater.ready.is_some() && !updater.waiting_for_host {
+        if other_dirty { updater.ready=None;updater.message=Some(t("Save other projects before restarting.").into());return; }
         if app.editor.dirty() {
             use crate::ui::prompt::{Choice, unsaved};
             match unsaved(ctx, t("Update and restart")) {

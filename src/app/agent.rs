@@ -1,4 +1,4 @@
-use super::App;
+use super::{App, tabs};
 use crate::agent_bridge::ProjectInfo;
 use eframe::egui::Context;
 
@@ -14,9 +14,33 @@ impl App {
             return;
         }
         let active = self.editor.project_id;
-        let inventory = || vec![ProjectInfo::new(&self.editor,
-            self.path.as_deref().and_then(|p|p.file_name()).map(|s|s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| crate::i18n::t("Current project").into()))];
+        let inventory = || {
+            if self.host.is_plugin() {
+                return vec![ProjectInfo::new(
+                    &self.editor,
+                    tabs::name(&self.editor, self.path.as_deref(), &self.tabs),
+                )];
+            }
+            self.tabs
+                .order
+                .iter()
+                .map(|&id| {
+                    let (editor, path) = if id == active {
+                        (
+                            &self.editor,
+                            self.path.as_deref().or(self.migration_source.as_deref()),
+                        )
+                    } else {
+                        let doc = &self.tabs.parked[&id];
+                        (
+                            &doc.editor,
+                            doc.path.as_deref().or(doc.migration_source.as_deref()),
+                        )
+                    };
+                    ProjectInfo::new(editor, tabs::name(editor, path, &self.tabs))
+                })
+                .collect()
+        };
         let Some(id) = self.bridge.route(active, inventory) else {
             return;
         };
@@ -27,6 +51,14 @@ impl App {
             let busy = self.agent_busy(ctx);
             self.bridge
                 .poll_target(&mut self.editor, &self.synthesis, busy);
+        } else if self.tabs.parked.contains_key(&id) {
+            self.warm_tab(id, true);
+            let doc = self.tabs.parked.get_mut(&id).unwrap();
+            self.bridge.poll_target(
+                &mut doc.editor,
+                doc.runtime.as_ref().unwrap(),
+                self.pending.is_some() || self.allow_close,
+            );
         } else {
             self.bridge.project_closed(id);
         }
@@ -43,6 +75,15 @@ impl App {
             let busy = self.agent_busy(ctx);
             self.bridge
                 .dialog(ctx, &mut self.editor, &self.synthesis, busy);
+        } else if self.tabs.parked.contains_key(&id) {
+            self.warm_tab(id, true);
+            let doc = self.tabs.parked.get_mut(&id).unwrap();
+            self.bridge.dialog(
+                ctx,
+                &mut doc.editor,
+                doc.runtime.as_ref().unwrap(),
+                self.pending.is_some() || self.allow_close,
+            );
         } else {
             self.bridge.project_closed(id)
         }

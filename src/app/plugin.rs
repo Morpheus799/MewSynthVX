@@ -544,10 +544,7 @@ impl App {
         remember_recent: bool,
     ) {
         self.scripts.stop();
-        self.language_detection = Default::default();
-        self.editor = Editor::new(project);
-        self.restore_transport_choices();
-        self.synthesis.reset_project();
+        self.install_editor(Editor::new(project),false);
         self.rocoflex.clear();
         if let Some(p) = &path
             && remember_recent

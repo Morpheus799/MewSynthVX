@@ -17,7 +17,7 @@ pub struct VoiceLibrary {
     dictionary_catalog: Option<std::sync::Arc<dictionaries::Catalog>>,
     dictionary_scan: Option<Receiver<dictionaries::Catalog>>,
     dictionary_scan_error: Option<String>,
-    catalog: Option<VoiceCatalog>,
+    catalog: Option<std::sync::Arc<VoiceCatalog>>,
     scan: Option<Receiver<LibraryScan>>,
     catalog_error: Option<String>,
     settings_error: Option<String>,
@@ -132,8 +132,31 @@ impl VoiceLibrary {
         }
     }
 
+    pub(super) fn snapshot(&self) -> Self {
+        Self {
+            settings:self.settings.clone(), dictionary_sources:self.dictionary_sources.clone(),
+            dictionary_revision:self.dictionary_revision, dictionary_catalog:self.dictionary_catalog.clone(),
+            dictionary_scan:None, dictionary_scan_error:self.dictionary_scan_error.clone(),
+            catalog:self.catalog.clone(), scan:None, catalog_error:self.catalog_error.clone(),
+            settings_error:self.settings_error.clone(), invalid_settings:self.invalid_settings,
+        }
+    }
+
+    pub(super) fn same_resources(&self, other:&Self)->bool {
+        fn same<T>(left:&Option<std::sync::Arc<T>>,right:&Option<std::sync::Arc<T>>)->bool{
+            match (left,right) {
+                (Some(a),Some(b))=>std::sync::Arc::ptr_eq(a,b),
+                (None,None)=>true,
+                _=>false,
+            }
+        }
+        self.settings==other.settings && self.dictionary_revision==other.dictionary_revision
+            && self.dictionary_sources==other.dictionary_sources
+            && same(&self.catalog,&other.catalog) && same(&self.dictionary_catalog,&other.dictionary_catalog)
+    }
+
     pub fn catalog(&self) -> Option<&VoiceCatalog> {
-        self.catalog.as_ref()
+        self.catalog.as_deref()
     }
 
     pub fn is_scanning(&self) -> bool {
@@ -248,7 +271,7 @@ impl VoiceLibrary {
         match scan.try_recv() {
             Ok(result) => {
                 self.scan = None;
-                self.catalog = Some(result.catalog);
+                self.catalog = Some(std::sync::Arc::new(result.catalog));
                 self.catalog_error = result.error;
                 true
             }
