@@ -3507,19 +3507,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rynthv_plugin_test"
-version = "1.5.0-mew"
-dependencies = [
- "ara2_sys",
- "rynthv_vst3_common",
- "rynthvx",
- "serde",
- "serde_json",
- "vst3",
- "windows",
-]
-
-[[package]]
 name = "rynthv_plugin_vst3"
 version = "1.5.0-mew"
 dependencies = [

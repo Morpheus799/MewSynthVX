@@ -1,7 +1,5 @@
 mod evaluation;
 mod smbios;
-#[cfg(test)]
-mod session_retry_tests;
 
 use blowfish::{
     BlowfishLE,

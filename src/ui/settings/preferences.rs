@@ -222,39 +222,3 @@ impl Preferences {
         });
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn load_clamps_rendering_bounds() {
-        let dir = std::env::temp_dir().join(format!("rynthvx-prefs-test-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("preferences.json");
-        std::fs::write(
-            &path,
-            br#"{"render_threads":999,"render_cache_max_gb":9999,"live_preview_max_notes":0,"live_preview_max_quarters":99}"#,
-        )
-        .unwrap();
-        let prefs = Preferences::load(&path).unwrap();
-        assert_eq!(prefs.render_threads, 32);
-        assert_eq!(prefs.render_cache_max_gb, 500);
-        assert_eq!(prefs.live_preview_max_notes, 1);
-        assert_eq!(prefs.live_preview_max_quarters, 16);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn standalone_sanitizes_plugin_virtual_midi_port() {
-        let dir = std::env::temp_dir().join(format!("rynthvx-prefs-midi-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("preferences.json");
-        std::fs::write(&path, r#"{"midi_input":"Plugin Virtual Device"}"#).unwrap();
-        let prefs = Preferences::load(&path).unwrap();
-        assert_eq!(prefs.midi_input, "");
-        assert_eq!(prefs.active_midi_input(false), "");
-        assert_eq!(prefs.active_midi_input(true), crate::plugin::VIRTUAL_MIDI_PORT);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}

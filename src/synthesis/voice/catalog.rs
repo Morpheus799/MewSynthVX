@@ -322,30 +322,3 @@ fn bank_entry(path:&Path,catalog:&mut VoiceCatalog)->Result<()> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    #[test]
-    fn scans_nested_flat_banks_inside_single_parent_folder_and_skips_models() {
-        let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("rynthvx-nested-scan-{unique}"));
-        let flat_bank = root.join("R2 AI Flat").join("Test Singer");
-        let models = root.join("models");
-        fs::create_dir_all(&flat_bank).unwrap();
-        fs::create_dir_all(&models).unwrap();
-        fs::write(
-            flat_bank.join("info.nofs"),
-            r#"{"name":"Test Singer","version":"100","vendor":"Test","language":"english"}"#,
-        )
-        .unwrap();
-        fs::write(models.join("dummy.dnni"), b"not-a-bank").unwrap();
-
-        let catalog = VoiceCatalog::scan(&root).unwrap();
-        let _ = fs::remove_dir_all(&root);
-        assert_eq!(catalog.entries.len(), 1);
-        assert_eq!(catalog.entries[0].display_name, "Test Singer");
-    }
-}

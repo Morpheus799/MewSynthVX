@@ -17,6 +17,7 @@ __pycache__/
 *.safetensors
 
 /dev/
+/test/
 
 /AGENTS.md
 *.wasm

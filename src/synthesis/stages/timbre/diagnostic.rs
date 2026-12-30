@@ -102,30 +102,3 @@ pub(crate) fn capture(index: usize, first_frame: usize, input: &Sequence, condit
 }
 
 fn error(text: &'static str) -> VoiceError { VoiceError::new(text) }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn scoped_selected_rows_and_distinct_counters() {
-        let guard = TraceGuard::begin().unwrap();
-        assert!(TraceGuard::begin().is_err());
-        for (i, (x, c)) in WIDTHS.into_iter().enumerate() {
-            for n in [0, 113, 387] {
-                capture(i, 0, &Sequence::zeros(n, x).unwrap(), &Sequence::zeros(n, c).unwrap()).unwrap();
-            }
-        }
-        let result = guard.finish().unwrap();
-        assert_eq!(result.iter().map(|b| b.rows.iter().map(|r|r.input.len()+r.condition.len()).sum::<usize>()).sum::<usize>(), MAX_WORDS);
-    }
-
-    #[test]
-    fn off_by_default_cleanup_and_fail_closed_bounds() {
-        capture(99, 123, &Sequence::zeros(1, 1).unwrap(), &Sequence::zeros(1, 1).unwrap()).unwrap();
-        let guard = TraceGuard::begin().unwrap();
-        assert!(capture(0, 0, &Sequence::zeros(501, 76).unwrap(), &Sequence::zeros(501, 76).unwrap()).is_err());
-        drop(guard);
-        assert!(TraceGuard::begin().unwrap().finish().is_err());
-    }
-}

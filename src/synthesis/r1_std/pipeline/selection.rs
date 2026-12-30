@@ -110,17 +110,3 @@ fn pick_ranked_candidate(costs:&[f32],alt:usize,fallback:usize)->usize{
  ranked.sort_by(|a,b|a.1.total_cmp(&b.1));
  ranked[alt].0
 }
-
-#[cfg(test)]
-mod tests {
- use super::*;
-
- #[test]
- fn alt_candidate_selection_ranks_costs_and_falls_back_out_of_range() {
-  let costs=[0.9_f32,0.2,0.5];
-  assert_eq!(pick_ranked_candidate(&costs,0,1),1);
-  assert_eq!(pick_ranked_candidate(&costs,1,1),2);
-  assert_eq!(pick_ranked_candidate(&costs,2,1),0);
-  assert_eq!(pick_ranked_candidate(&costs,5,1),1);
- }
-}

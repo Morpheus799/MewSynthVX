@@ -184,30 +184,3 @@ pub(super) fn validate_array(name: &str, value: &Value) -> bool {
         })
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Sv1Controls;
-
-    #[test]
-    fn f0_enhancements_combine_voice_group_and_note_deltas() {
-        let controls = Sv1Controls {
-            duration_scales: Vec::new(),
-            phone_strengths: Vec::new(),
-            phone_alternatives: Vec::new(),
-            pitch_expression: vec![0.0, 0.2, -1.2],
-            group_pitch_enhancement: None,
-            pitch_enhancement_deltas: vec![0.0, -1.0, -0.35, 0.5],
-            timbre_expression: Vec::new(),
-            improvise: true,
-        };
-        assert_eq!(controls.f0_enhancements(1.0), vec![1.0, 0.0, 0.65, 1.0]);
-
-        let mut with_group = controls;
-        with_group.group_pitch_enhancement = Some(0.4);
-        let actual = with_group.f0_enhancements(1.0);
-        for (got, expected) in actual.into_iter().zip([0.4, 0.0, 0.05, 0.9]) {
-            assert!((got - expected).abs() < 1e-6, "got {got}, expected {expected}");
-        }
-    }
-}

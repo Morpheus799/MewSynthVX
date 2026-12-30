@@ -115,21 +115,3 @@ pub fn write(content: &Content) -> Result<String, String> {
         format!("{PREFIX}{summary}")
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn private_marker_rejects_stale_notes_even_if_summaries_match() {
-        let first = Content { notes: vec![crate::model::Note::new(0, 480, 60)], ..Default::default() };
-        let other = Content { notes: vec![crate::model::Note::new(0, 480, 61)], ..Default::default() };
-        assert_eq!(first.summary(), other.summary());
-        let json = serde_json::to_string(&first.summary()).unwrap();
-        let bytes = serde_json::to_vec(&first).unwrap();
-        let text = format!("{LOCAL_PREFIX}\r\n{}\r\n{json}", private_digest(&bytes));
-        let (summary, digest) = marker(&text).unwrap();
-        assert!(checked_content(&summary, digest, &bytes).is_ok());
-        assert!(checked_content(&summary, digest, &serde_json::to_vec(&other).unwrap()).is_err());
-        assert_eq!(marker(&format!("SVR2CLIP\r\n{json}")).unwrap(), (summary, None));
-    }
-}

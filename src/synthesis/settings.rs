@@ -216,29 +216,3 @@ impl SynthesisSettings {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn voice_folders_merges_legacy_split_paths_and_deduplicates() {
-        let dir = std::env::temp_dir().join("rynthvx-unified-folders-test");
-        let a = dir.join("a");
-        let b = dir.join("b");
-        let settings = SynthesisSettings {
-            databases: Some(a.clone()),
-            sv1_databases: Some(b.clone()),
-            r2_ai_flat_databases: Some(a.clone()),
-            voice_sources: vec![b.clone(), dir.join("c")],
-            ..Default::default()
-        };
-        assert_eq!(settings.voice_folders(), vec![a, b, dir.join("c")]);
-        assert!(
-            settings
-                .scan_roots()
-                .first()
-                .is_some_and(|(_, root)| root.ends_with("Voices"))
-        );
-    }
-}

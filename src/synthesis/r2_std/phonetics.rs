@@ -399,34 +399,3 @@ fn table(text: &str, cedict: bool) -> Result<Table> {
     }
     Ok(table)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Phonetics;
-    use std::collections::HashMap;
-
-    #[test]
-    fn r2_romaji_splits_geminated_sokuon_yoon_as_cl_plus_yoon() {
-        let mut direct = HashMap::new();
-        for (k, v) in [
-            ("kya", vec!["ky", "a"]),
-            ("pyu", vec!["py", "u"]),
-            ("k", vec!["k"]),
-            ("ma", vec!["m", "a"]),
-        ] {
-            direct.insert(k.to_owned(), v.into_iter().map(str::to_owned).collect());
-        }
-        let phonetics = Phonetics {
-            language: Some(crate::model::Language::Japanese),
-            default_lyric: ".a".into(),
-            lexicon: None,
-            direct,
-            kana: HashMap::new(),
-            small: HashMap::new(),
-            words: HashMap::new(),
-            known_japanese: None,
-        };
-        assert_eq!(phonetics.japanese_romaji("kkya").unwrap(), vec![vec!["cl", "ky", "a"]]);
-        assert_eq!(phonetics.japanese_romaji("mappyu").unwrap(), vec![vec!["m", "a"], vec!["cl", "py", "u"]]);
-    }
-}

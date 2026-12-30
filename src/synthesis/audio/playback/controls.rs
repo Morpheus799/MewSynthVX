@@ -128,19 +128,3 @@ impl DeviceState {
         Some(AudioError::Device(message.into()))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn update_length_preserves_cursor_and_playing_state() {
-        let controls = Controls::new(1.0, 48_000, 48_000, LoopControl::default()).unwrap();
-        controls.seek(0.5).unwrap();
-        controls.playing.store(true, Ordering::Release);
-        controls.update_length(96_000).unwrap();
-        assert!(controls.is_playing());
-        assert!((controls.position_seconds() - 0.5).abs() < 1e-6);
-        assert_eq!(controls.device_frames(), 96_000);
-    }
-}

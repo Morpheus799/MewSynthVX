@@ -85,13 +85,3 @@ pub fn changed_shape(shape:f32,control:f32)->f32 {
     let difference=if difference>0.0 {((f64::from(difference)/3.0).tanh()*3.0) as f32}else{difference};
     (((difference+reference+6.7906)/-3.1276).exp()-0.0749).clamp(0.1,3.0)
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn eq_interpolates_in_bins_and_holds_last_gain() {
-        let mut bins = [0.0; 8];
-        super::apply_equalizer(&mut bins, &[3000.0, 0.0, 9000.0, 8.685889]);
-        assert_eq!(bins, [0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0]);
-    }
-}

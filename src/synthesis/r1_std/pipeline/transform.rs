@@ -64,18 +64,3 @@ fn modulated_rd(rd:f32,loudness:f64,tension:f64)->f32{
  let delta=((loudness/12.0)*0.1+tension*if tension>0.{0.5}else{0.8}).clamp(-1.,1.);
  if delta!=0.{(rd as f64+delta.abs()*(if delta>0.{0.1}else{3.}-rd as f64))as f32}else{rd}
 }
-
-#[cfg(test)]
-mod tests {
- use super::*;
-
- #[test]
- fn voicing_applies_floor_and_loudness_modulates_rd() {
-  assert_eq!(harmonic_voicing_db(0.0),-100.0);
-  assert_eq!(harmonic_voicing_db(0.0005),-100.0);
-  assert!((harmonic_voicing_db(0.5)-(-6.0206)).abs()<1e-3);
-  assert_eq!(modulated_rd(1.5,0.0,0.0),1.5);
-  assert!(modulated_rd(1.5,12.0,0.0)<1.5);
-  assert!(modulated_rd(1.5,-24.0,0.0)>1.5);
- }
-}

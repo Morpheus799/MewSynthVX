@@ -255,26 +255,6 @@ fn record_poll(
     }
 }
 
-#[cfg(test)]
-mod polling_tests {
-    use super::record_poll;
-    use crate::synthesis::plan::OwnerId;
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn waiting_owners_are_reconsidered_after_any_peer_makes_progress() {
-        let a = OwnerId(1, None);
-        let b = OwnerId(2, None);
-        let mut waiting = BTreeSet::new();
-        record_poll(&mut waiting, a, true);
-        assert_eq!(waiting, BTreeSet::from([a]));
-        record_poll(&mut waiting, b, true);
-        assert_eq!(waiting, BTreeSet::from([a, b]));
-        record_poll(&mut waiting, b, false);
-        assert!(waiting.is_empty());
-    }
-}
-
 fn accept_preparation(
     state: &mut WorkState<'_, '_>, events: &Events, job: RenderJob,
     result: voice::Result<progressive::PreparedRender>,

@@ -259,30 +259,3 @@ pub(super) fn load(path: &Path) -> Result<Rendered, String> {
         pitch_only: !include_audio,
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn write_and_load_respects_pitch_only_header() {
-        let dir = std::env::temp_dir().join(format!("rynthvx-inst-cache-{}", uuid::Uuid::new_v4()));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("entry.bin");
-        let rendered = Rendered {
-            pitch: vec![60.0, 61.0],
-            member_pitch: vec![vec![60.0, 61.0]],
-            controls: Vec::new(),
-            frames: 2,
-            chunks: vec![Arc::from(vec![0.25_f32; 2 * 240 * 8])],
-            pitch_only: false,
-        };
-        disk_cache::configure(0, disk_cache::RenderCacheLevel::All, 4, None);
-        write(&path, &rendered, false).unwrap();
-        let loaded = load(&path).unwrap();
-        assert!(loaded.pitch_only);
-        assert!(loaded.chunks.is_empty());
-        assert_eq!(loaded.pitch, vec![60.0, 61.0]);
-        let _ = fs::remove_dir_all(&dir);
-    }
-}

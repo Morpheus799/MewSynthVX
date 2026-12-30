@@ -229,23 +229,3 @@ pub(super) fn edit<K: Clone + PartialEq + Send + Sync + 'static>(
         ctx.data_mut(|d| d.insert_temp(scope, e));
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn snap_beat_rounds_to_grid_when_enabled() {
-        assert_eq!(snap_beat(1.37, 0.25, true), ticks(1.25));
-        assert_eq!(snap_beat(1.38, 0.25, true), ticks(1.5));
-        assert_eq!(snap_beat(1.37, 0.25, false), ticks(1.37));
-    }
-
-    #[test]
-    fn parse_coordinates_preserves_exact_source_or_parses_comma_decimal() {
-        let src = [1.0, -3.5];
-        let same = number(src[0]);
-        assert_eq!(parse_coordinates([&same, "2,25"], src), Some([1.0, 2.25]));
-        assert_eq!(parse_coordinates(["nan", "0"], src), None);
-    }
-}

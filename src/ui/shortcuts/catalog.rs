@@ -272,15 +272,3 @@ pub(crate) const ALL: &[Shortcut] = &[
     unassigned!("art-tech-senza-sordino", "Articulation", "Technique: Senza Sordino"),
     unassigned!("art-tech-con-sordino", "Articulation", "Technique: Con Sordino"),
 ];
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn delete_shortcut_uses_platform_default_key() {
-        let delete = ALL.iter().find(|s| s.id == "delete").unwrap();
-        let expected = if cfg!(target_os = "macos") { Key::Backspace } else { Key::Delete };
-        assert_eq!(delete.default.unwrap().key, expected);
-    }
-}

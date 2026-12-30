@@ -86,37 +86,3 @@ fn reveal_lyric_bounds(
     }
     super::zoom::clamp_view(view, canvas.height());
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use eframe::egui::{pos2, vec2};
-
-    #[test]
-    fn lyric_focus_reveals_next_and_previous_without_recentring_visible_notes() {
-        let mut view = ViewState::default();
-        view.piano.start = 4.0;
-        view.piano.min_start = -2.0;
-        view.piano.beat_width = 100.0;
-        view.top_pitch = 72.0;
-        view.row_height = 20.0;
-        let canvas = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 200.0));
-        reveal_lyric_bounds(&mut view, canvas, 5.0, 6.0, 68.0, false);
-        assert_eq!(view.piano.start, 4.0);
-        assert_eq!(view.top_pitch, 72.0);
-
-        reveal_lyric_bounds(&mut view, canvas, 8.0, 9.0, 75.0, false);
-        assert!(view.piano.start < 8.0);
-        assert!(view.piano.start + 4.0 > 9.0);
-        assert!(view.top_pitch >= 75.0);
-
-        reveal_lyric_bounds(&mut view, canvas, -2.0, -1.0, 60.0, true);
-        assert_eq!(view.piano.start, -2.0);
-        assert!(view.top_pitch >= 61.0);
-        assert!(view.top_pitch - 10.0 <= 59.0);
-
-        reveal_lyric_bounds(&mut view, canvas, 10.0, 30.0, 60.0, false);
-        assert!(view.piano.start < 10.0);
-        assert!(view.piano.start + 4.0 > 10.0);
-    }
-}

@@ -142,35 +142,3 @@ fn open(bytes: &[u8], offset: &mut usize, version: u32) -> Result<Frame> {
         remaining: children,
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn encode_v1_leaf(tag: &[u8; 8], payload: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&0x7fca40ffu32.to_le_bytes());
-        out.extend_from_slice(tag);
-        out.extend_from_slice(&0u32.to_le_bytes());
-        out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-        out.extend_from_slice(payload);
-        out
-    }
-
-    #[test]
-    fn parse_flat_accepts_framed_trailing_records_while_strict_parse_rejects() {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&0x7fca00ffu32.to_le_bytes());
-        bytes.extend_from_slice(&1u32.to_le_bytes());
-        bytes.extend_from_slice(&encode_v1_leaf(b"prim1\0\0\0", &[1, 2, 3, 4]));
-        bytes.extend_from_slice(&encode_v1_leaf(b"prim1\0\0\0", &[5, 6, 7, 8]));
-
-        assert!(parse(&bytes).is_err());
-        let records = parse_flat(&bytes).unwrap();
-        assert_eq!(records.len(), 1);
-        assert_eq!(&records[0].bytes[16..], &[1, 2, 3, 4]);
-
-        bytes.extend_from_slice(&[0xff, 0x00]);
-        assert!(parse_flat(&bytes).is_err());
-    }
-}

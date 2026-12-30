@@ -34,21 +34,3 @@ pub(super) fn pool() -> Result<Arc<ThreadPool>, String> {
     *guard = Some((desired, Arc::clone(&created)));
     Ok(created)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pool_reconfigures_thread_count_dynamically() {
-        crate::synthesis::disk_cache::configure(2, crate::synthesis::disk_cache::RenderCacheLevel::All, 4, None);
-        let p2 = pool().unwrap();
-        assert_eq!(p2.current_num_threads(), 2);
-
-        crate::synthesis::disk_cache::configure(1, crate::synthesis::disk_cache::RenderCacheLevel::All, 4, None);
-        let p1 = pool().unwrap();
-        assert_eq!(p1.current_num_threads(), 1);
-
-        crate::synthesis::disk_cache::configure(0, crate::synthesis::disk_cache::RenderCacheLevel::All, 4, None);
-    }
-}

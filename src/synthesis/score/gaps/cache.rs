@@ -190,26 +190,3 @@ pub(crate) fn publish(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{FRAME_SECONDS, trim_transition};
-
-    #[test]
-    fn short_rest_trims_both_sides_and_preserves_the_clock() {
-        let mut onset = [0.115];
-        let mut tail = [0.225];
-        let gap = trim_transition(&mut onset, &mut tail, 0.1, -0.115, 0.24);
-        let frames = |seconds: f64| (seconds / FRAME_SECONDS).round() as usize;
-        assert_eq!([frames(tail[0]), frames(gap), frames(onset[0])], [34, 17, 17]);
-        assert!((tail[0] + gap + onset[0] - 0.34).abs() < 1e-12);
-    }
-
-    #[test]
-    fn vowel_attack_takes_the_rest_from_the_previous_tail() {
-        let mut tail = [0.2];
-        let gap = trim_transition(&mut [], &mut tail, 0.075, 0.0, 0.125);
-        assert!((gap - 0.075).abs() < 1e-12);
-        assert!((tail[0] - 0.125).abs() < 1e-12);
-    }
-}

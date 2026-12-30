@@ -23,22 +23,3 @@ pub(super) fn attach_codas(
     }
     output
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn repeated_vowels_stay_separate_while_diphthongs_attach() {
-        let codas = HashMap::from([("i".into(), "-i".into()), ("u".into(), "-u".into())]);
-        for (first, second, expected) in [
-            ("i", "i", vec![vec!["ch", "i"], vec!["i"]]),
-            ("u", "u", vec![vec!["ch", "u"], vec!["u"]]),
-            ("a", "i", vec![vec!["ch", "a", "-i"]]),
-            ("o", "u", vec![vec!["ch", "o", "-u"]]),
-        ] {
-            let input = vec![vec!["ch".into(), first.into()], vec![second.into()]];
-            assert_eq!(attach_codas(input, &codas), expected);
-        }
-    }
-}

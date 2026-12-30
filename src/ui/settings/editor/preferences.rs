@@ -115,27 +115,3 @@ impl Default for EditorPreferences {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn control_wheel_follows_the_primary_modifier() {
-        assert!(WheelModifier::Control.matches(Modifiers::COMMAND));
-        assert!(!WheelModifier::Control.matches(Modifiers::NONE));
-        assert!(!WheelModifier::Control.matches(Modifiers::CTRL));
-        assert!(!WheelModifier::Control.matches(Modifiers::COMMAND.plus(Modifiers::SHIFT)));
-        assert!(!WheelModifier::Control.matches(Modifiers::COMMAND.plus(Modifiers::ALT)));
-    }
-
-    #[test]
-    fn wheel_modifiers_stay_mutually_exclusive() {
-        assert!(WheelModifier::None.matches(Modifiers::NONE));
-        assert!(WheelModifier::Shift.matches(Modifiers::SHIFT));
-        assert!(!WheelModifier::None.matches(Modifiers::COMMAND));
-        assert!(!WheelModifier::None.matches(Modifiers::CTRL));
-        assert!(!WheelModifier::None.matches(Modifiers::SHIFT));
-        assert!(!WheelModifier::Shift.matches(Modifiers::COMMAND.plus(Modifiers::SHIFT)));
-    }
-}

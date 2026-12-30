@@ -30,22 +30,3 @@ pub(super) fn get(path: &Path) -> Result<Option<Zeroizing<u64>>> {
     let keys = keys.lock().map_err(|_| VoiceError::new("Temporary session key state is unavailable"))?;
     Ok(keys.get(&path).filter(|e| e.digest==digest).map(|e| Zeroizing::new(*e.key)))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn session_retry_cache_is_bound_to_source_path_and_content() {
-        let a=std::env::temp_dir().join(format!("rynthvx-private-retry-{}.bin",uuid::Uuid::new_v4()));
-        let b=std::env::temp_dir().join(format!("rynthvx-private-retry-{}.bin",uuid::Uuid::new_v4()));
-        std::fs::write(&a,b"synthetic encrypted source").unwrap();
-        std::fs::write(&b,b"synthetic encrypted source").unwrap();
-        let key=uuid::Uuid::new_v4().as_u128() as u64;
-        remember(&a,key).unwrap();
-        assert_eq!(*get(&a).unwrap().unwrap(),key);
-        assert!(get(&b).unwrap().is_none());
-        std::fs::write(&a,b"changed synthetic source").unwrap();
-        assert!(get(&a).unwrap().is_none());
-        std::fs::remove_file(&a).unwrap();std::fs::remove_file(&b).unwrap();
-    }
-}

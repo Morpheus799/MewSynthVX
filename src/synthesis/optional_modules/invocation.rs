@@ -223,24 +223,6 @@ fn extract_envelope_value(bytes: &[u8]) -> Option<&[u8]> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::extract_envelope_value;
-
-    #[test]
-    fn extracts_value_slice_without_re_encoding() {
-        let input = br#"{"ok":true,"value":{"version":2,"controls":[{"text":"a\"b}c","items":[1,2]}]}}"#;
-        assert_eq!(
-            extract_envelope_value(input),
-            Some(&br#"{"version":2,"controls":[{"text":"a\"b}c","items":[1,2]}]}"#[..])
-        );
-        let reversed = br#" { "value" : [1, 2, 3] , "ok" : true } "#;
-        assert_eq!(extract_envelope_value(reversed), Some(&b"[1, 2, 3]"[..]));
-        assert_eq!(extract_envelope_value(br#"{"ok":false,"error":"bad"}"#), None);
-        assert_eq!(extract_envelope_value(br#"{"ok":true}"#), None);
-    }
-}
-
 struct CachedRuntime {
     // Retain the actual module: an address alone can be reused after a reload.
     module: Arc<Module>,

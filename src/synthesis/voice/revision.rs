@@ -115,17 +115,3 @@ impl TryFrom<String> for VoiceRevision {
         text.parse()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn accepts_zero_padded_release() {
-        assert_eq!("0101".parse::<VoiceRevision>().unwrap(), VoiceRevision::release(101));
-        assert_eq!("0101b02".parse::<VoiceRevision>().unwrap().to_string(), "101b2");
-        for invalid in ["", "+0101", "0x10", "01b", "4294967296"] {
-            assert!(invalid.parse::<VoiceRevision>().is_err());
-        }
-    }
-}

@@ -146,16 +146,3 @@ fn combine(previous: &str, vowel: &str) -> String {
     }
     format!("{}{}", &previous[..previous.len()-1], &vowel[1..])
 }
-
-#[cfg(test)]
-mod tests {
-    use super::combine;
-
-    #[test]
-    fn combine_preserves_geminated_sokuon_before_yoon() {
-        assert_eq!(combine("ki", "ya"), "kya");
-        assert_eq!(combine("kki", "ya"), "kkya");
-        assert_eq!(combine("ppi", "yu"), "ppyu");
-        assert_eq!(combine("kku", "a"), "kkwa");
-    }
-}

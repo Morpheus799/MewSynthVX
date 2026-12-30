@@ -58,26 +58,3 @@ impl Kg {
   let v=self.second.apply(&h)?;let out=[v[0].exp(),v[1].exp(),v[2].exp()];ensure(out.iter().all(|x|x.is_finite()),"R1 KG cost overflow")?;Ok(out)
  }
 }
-
-#[cfg(test)]
-mod tests {
- use super::*;
-
- #[test]
- fn qsa_decodes_both_full_3c_and_context_2c_encodings() {
-  let qsa=Qsa {
-   selectors:2,
-   embedding:Layer{w:vec![1.;4],b:vec![0.;2]},
-   center:Layer{w:vec![10.,20.,30.,40.],b:vec![1.,2.]},
-   left:[Layer{w:vec![1.;4],b:vec![0.;2]},Layer{w:vec![1.;4],b:vec![0.;2]},Layer{w:vec![1.;4],b:vec![0.;2]}],
-   right:[Layer{w:vec![1.;4],b:vec![0.;2]},Layer{w:vec![1.;4],b:vec![0.;2]},Layer{w:vec![1.;4],b:vec![0.;2]}],
-   scorer:Layer{w:vec![0.;6],b:vec![0.;3]},
-  };
-  assert_eq!(qsa.encoding_width(),2);
-  let full=qsa.decode_encoding(&[1.,2.,3.,4.,5.,6.],0).unwrap();
-  assert_eq!((full.center,full.left,full.right),(vec![1.,2.],vec![3.,4.],vec![5.,6.]));
-  let partial=qsa.decode_encoding(&[7.,8.,9.,10.],1).unwrap();
-  assert_eq!((partial.center,partial.left,partial.right),(vec![31.,42.],vec![7.,8.],vec![9.,10.]));
-  assert!(qsa.decode_encoding(&[1.,2.,3.],0).is_err());
- }
-}

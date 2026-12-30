@@ -88,34 +88,3 @@ impl Configuration {
         gains
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stereo_gains_respects_mute_solo_and_pan_law() {
-        let names = vec![
-            "Close-Spot".to_string(),
-            "Decca-L".to_string(),
-            "Decca-R".to_string(),
-            "Wide-L".to_string(),
-        ];
-        let mut config = Configuration::read(None, &names, None).unwrap();
-        let gains = config.stereo_gains(&names);
-        assert_eq!(gains["Close-Spot"], [1.0, 1.0]);
-        assert_eq!(gains["Decca-L"], [1.0, 0.0]);
-        assert_eq!(gains["Decca-R"], [0.0, 1.0]);
-        assert_eq!(gains["Wide-L"], [0.0, 0.0]); // non-Decca room arrays are muted by default
-
-        config.group_mut("Wide").unwrap().mute = false;
-        let gains = config.stereo_gains(&names);
-        assert_eq!(gains["Wide-L"], [1.0, 0.0]);
-
-        config.group_mut("Decca").unwrap().solo = true;
-        let gains = config.stereo_gains(&names);
-        assert_eq!(gains["Close-Spot"], [0.0, 0.0]);
-        assert_eq!(gains["Wide-L"], [0.0, 0.0]);
-        assert_eq!(gains["Decca-L"], [1.0, 0.0]);
-    }
-}

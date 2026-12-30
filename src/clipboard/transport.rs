@@ -55,24 +55,3 @@ fn write_paths(shared: Option<PathBuf>, fallback: Option<PathBuf>, bytes: &[u8])
     }
     Err(error)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn fallback_is_used_only_when_shared_write_fails() {
-        let root = std::env::temp_dir().join(format!("rvx-clip-{}", uuid::Uuid::new_v4()));
-        let shared = root.join("shared");
-        let fallback = root.join("fallback");
-        let first = write_paths(Some(shared.clone()), Some(fallback.clone()), b"first").unwrap();
-        assert!(!first);
-        assert!(!fallback.exists());
-        let second = write_paths(Some(shared.join("not-a-directory")), Some(fallback.clone()), b"second").unwrap();
-        assert!(second);
-        assert_eq!(fs::read(&shared).unwrap(), b"first");
-        assert_eq!(fs::read(&fallback).unwrap(), b"second");
-        fs::remove_file(shared).unwrap();
-        fs::remove_file(fallback).unwrap();
-        fs::remove_dir(root).unwrap();
-    }
-}

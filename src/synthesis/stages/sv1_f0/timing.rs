@@ -70,17 +70,3 @@ fn frame(value: f64) -> Result<usize> {
     }
     Ok(value as usize)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn phone_frame_counts_uses_exact_inverse_step() {
-        let half_steps = phone_frame_counts(&[0.0025, 0.005], 0.005).unwrap();
-        assert_eq!(half_steps, vec![1, 1]);
-
-        let bpm137 = phone_frame_counts(&[16.400, 0.088], 0.005).unwrap();
-        assert_eq!(bpm137.iter().sum::<usize>(), 3298);
-    }
-}

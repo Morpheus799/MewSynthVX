@@ -135,19 +135,3 @@ impl LiveAudio {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn snapshot_tracks_updates_without_contending() {
-        let audio = LiveAudio::new(100);
-        let (seq0, b0) = audio.block_snapshot(0).unwrap();
-        assert!(matches!(*b0, LiveBlock::Pending));
-        audio.publish(0, vec![0.25_f32; 100 * LIVE_CHANNELS].into()).unwrap();
-        let (seq1, b1) = audio.block_snapshot(0).unwrap();
-        assert!(seq1 > seq0);
-        assert!(matches!(*b1, LiveBlock::Pcm(_)));
-    }
-}

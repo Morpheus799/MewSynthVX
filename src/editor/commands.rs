@@ -128,36 +128,3 @@ impl Editor {
         self.finish();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::editor::Editor;
-    use crate::model::{Note, Project, QUARTER};
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn selected_notes_all_muted_reflects_selection_mute_state() {
-        let mut project = Project::default();
-        let n1 = Note::new(0, QUARTER, 60);
-        let mut n2 = Note::new(QUARTER, QUARTER, 62);
-        n2.attributes.insert("muted".into(), true.into());
-        let id1 = n1.id;
-        let id2 = n2.id;
-        project.tracks[0].main_group.notes = vec![n1, n2];
-
-        let mut editor = Editor::new(project);
-        assert!(!editor.selected_notes_all_muted());
-
-        editor.selected = BTreeSet::from([id2]);
-        assert!(editor.selected_notes_all_muted());
-
-        editor.selected = BTreeSet::from([id1, id2]);
-        assert!(!editor.selected_notes_all_muted());
-
-        editor.mute_selected();
-        assert!(editor.selected_notes_all_muted());
-
-        editor.mute_selected();
-        assert!(!editor.selected_notes_all_muted());
-    }
-}

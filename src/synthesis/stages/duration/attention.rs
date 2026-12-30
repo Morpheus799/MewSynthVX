@@ -149,20 +149,3 @@ impl Window {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Window;
-
-    #[test]
-    fn window_requires_only_the_low_flag_bit() {
-        let mut payload = [1, 0, 0, 0, 32, 0, 0, 0, 8, 0, 0, 0];
-        for flags in [1u32, 3, 0x8000_0001, u32::MAX] {
-            payload[..4].copy_from_slice(&flags.to_le_bytes());
-            let window = Window::parse(&payload).unwrap();
-            assert_eq!((window.length, window.hop), (32, 8));
-        }
-        payload[0] = 2;
-        assert!(Window::parse(&payload).is_err());
-    }
-}

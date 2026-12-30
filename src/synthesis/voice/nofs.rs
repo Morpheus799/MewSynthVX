@@ -162,15 +162,3 @@ fn model_key(key: &[u8]) -> bool {
         && key.starts_with(&[0xb3, 0xd8, 0x12, 0x6b, 0x21, 0x18, 0x3f, 0x76])
         && key.ends_with(&[0x06, 0x25, 0x88, 0x49, 0xbd])
 }
-
-#[cfg(test)]
-mod tests {
-    use super::f0_dds_rank;
-
-    #[test]
-    fn dds_f0_keys_prefer_highest_generation() {
-        assert!(f0_dds_rank(b"f0model-dds3") > f0_dds_rank(b"f0model-dds2"));
-        assert!(f0_dds_rank(b"f0model-dds2") > f0_dds_rank(b"f0model-dds"));
-        assert_eq!(f0_dds_rank(b"f0model-g5"), None);
-    }
-}

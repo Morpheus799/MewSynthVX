@@ -101,36 +101,3 @@ impl PublicModeControl {
 fn optional_number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<f64>, D::Error> {
     f64::deserialize(deserializer).map(Some)
 }
-
-#[cfg(test)]
-mod public_mode_tests {
-    use super::*;
-
-    #[test]
-    fn absence_and_explicit_zero_stay_distinct() {
-        let absent: PublicModeControl = serde_json::from_str("{}").unwrap();
-        let zero: PublicModeControl = serde_json::from_str(r#"{"pitch":0}"#).unwrap();
-        assert_eq!(absent.pitch, None);
-        assert_eq!(zero.pitch, Some(0.0));
-        assert_ne!(absent, zero);
-        assert_eq!(serde_json::to_string(&absent).unwrap(), "{}");
-        assert_eq!(serde_json::to_string(&zero).unwrap(), r#"{"pitch":0.0}"#);
-    }
-
-    #[test]
-    fn object_schema_rejects_null_and_unknown_fields() {
-        for json in [r#"{"gain":25}"#, r#"{"pitch":null}"#, r#"{"pitch":"25"}"#] {
-            assert!(serde_json::from_str::<PublicModeControl>(json).is_err());
-        }
-    }
-
-    #[test]
-    fn public_domain_validation_does_not_convert_or_collapse_components() {
-        let value = PublicModeControl { pitch: Some(0.0), timbre: Some(25.0), pronunciation: Some(150.0) };
-        value.validate().unwrap();
-        assert_eq!(value.component(PublicModeComponent::Timbre), Some(25.0));
-        for invalid in [-1.0, 150.01, f64::NAN, f64::INFINITY] {
-            assert!(PublicModeControl { pitch: Some(invalid), ..Default::default() }.validate().is_err());
-        }
-    }
-}

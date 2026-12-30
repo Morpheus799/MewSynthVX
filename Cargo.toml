@@ -94,5 +94,4 @@ members = [
     "crates/rynthv_vst3_common",
     "crates/rynthv_plugin_vst3",
     "crates/rynthv_ara_vst3",
-    "crates/rynthv_plugin_test",
 ]

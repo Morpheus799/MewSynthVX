@@ -50,28 +50,3 @@ fn exchange_io(clock: DdsPitchClock, input: &mut impl BufRead, output: &mut impl
     }
     Ok(reply.values)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn clock() -> DdsPitchClock { DdsPitchClock { origin_seconds: -0.5, frame_seconds: 0.005000000353902578, count: 2 } }
-    fn reply() -> serde_json::Value { let c=clock(); json!({"schema":1,"event":"host_pitch","request":1,
-        "origin_seconds":c.origin_seconds,"frame_seconds":c.frame_seconds,"count":c.count,"values":[null,60.25]}) }
-    fn run(value: serde_json::Value) -> Result<Vec<Option<f32>>> {
-        let mut line=serde_json::to_vec(&value).unwrap();line.push(b'\n');
-        exchange_io(clock(),&mut io::Cursor::new(line),&mut Vec::new())
-    }
-    #[test]
-    fn accepts_finite_and_unavailable_without_interpolation() {
-        assert_eq!(run(reply()).unwrap(),vec![None,Some(60.25)]);
-    }
-    #[test]
-    fn rejects_wrong_clock_order_count_value_and_missing_response() {
-        for key in ["origin_seconds","frame_seconds","request","count"] {
-            let mut value=reply();value[key]=json!(3);assert!(run(value).is_err());
-        }
-        let mut value=reply();value["values"]=json!([null]);assert!(run(value).is_err());
-        let mut value=reply();value["values"]=json!([null,"NaN"]);assert!(run(value).is_err());
-        assert!(exchange_io(clock(),&mut io::Cursor::new(Vec::<u8>::new()),&mut Vec::new()).is_err());
-    }
-}

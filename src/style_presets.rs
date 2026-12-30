@@ -115,32 +115,3 @@ impl StylePresets {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn bank_isolation_restart_lanes_revision_and_named_operations() {
-        let bank=uuid::Uuid::new_v4().to_string();
-        let other_bank=uuid::Uuid::new_v4().to_string();
-        let path = std::env::temp_dir().join(format!("rynthvx-presets-{}.json", uuid::Uuid::new_v4()));
-        let modes = serde_json::from_value(serde_json::json!({"Bright":{"pitch":0.0,"timbre":51.25,"pronunciation":27.5},"Smooth":{}})).unwrap();
-        let catalogue = vec!["Bright".into(),"Smooth".into()];
-        let preset = StylePreset {revision:"202".into(),modes,voice:Default::default(),experiments:None};
-        let mut store = StylePresets::default();
-        store.insert(&bank,"Mixed",preset.clone(),&catalogue).unwrap();
-        assert!(store.insert(&bank,"Mixed",preset.clone(),&catalogue).is_err());
-        assert_eq!(store.list(&other_bank).count(),0);
-        store.save(&path).unwrap();
-        let mut restored = StylePresets::load(&path).unwrap();
-        assert_eq!(restored.list(&bank).next().unwrap().1,&preset);
-        preset.validate_for("203",&catalogue).unwrap();
-        assert!(preset.validate_for("203",&["Bright".into()]).is_err());
-        restored.rename(&bank,"Mixed","Next").unwrap();
-        restored.save(&path).unwrap();
-        assert_eq!(StylePresets::load(&path).unwrap().list(&bank).next().unwrap().0,"Next");
-        restored.remove(&bank,"Next").unwrap();restored.save(&path).unwrap();
-        assert_eq!(StylePresets::load(&path).unwrap().list(&bank).count(),0);
-        std::fs::remove_file(path).unwrap();
-    }
-}

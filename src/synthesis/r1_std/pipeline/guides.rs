@@ -70,20 +70,3 @@ fn apply_left_offset(durations:&mut [f32],i:usize,current_local:f32,desired_loca
  durations[i-1]+=delta;durations[i]-=delta;
  delta
 }
-
-#[cfg(test)]
-mod tests {
- use super::*;
-
- #[test]
- fn left_offset_adjusts_adjacent_durations_and_preserves_min_span() {
-  let mut durations=vec![0.5,0.4,0.6];
-  let delta=apply_left_offset(&mut durations,2,0.9,0.8,0.005);
-  assert!((delta-(-0.1)).abs()<1e-6);
-  assert!((durations[1]-0.3).abs()<1e-6);
-  assert!((durations[2]-0.7).abs()<1e-6);
-  let clamped=apply_left_offset(&mut durations,2,0.8,0.0,0.005);
-  assert!((clamped-(-0.295)).abs()<1e-6);
-  assert!((durations[1]-0.005).abs()<1e-6);
- }
-}

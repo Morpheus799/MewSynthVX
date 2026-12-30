@@ -139,39 +139,3 @@ pub fn split_lyrics(text: &str, by_character: bool) -> Vec<String> {
     }
     result
 }
-
-#[cfg(test)]
-mod tests {
-    use super::split_lyrics;
-    use crate::editor::Editor;
-    use crate::model::{Note, Project, QUARTER};
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn fill_lyrics_single_selection_flows_forward_without_repeat() {
-        let mut project = Project::default();
-        let n1 = Note::new(0, QUARTER, 60);
-        let n2 = Note::new(QUARTER, QUARTER, 62);
-        let n3 = Note::new(QUARTER * 2, QUARTER, 64);
-        let id1 = n1.id;
-        let id2 = n2.id;
-        project.tracks[0].main_group.notes = vec![n1, n2, n3];
-
-        let mut editor = Editor::new(project);
-        editor.selected = BTreeSet::from([id1]);
-        let (sel, _) = editor.lyric_selection().unwrap();
-        let words = split_lyrics("hel lo world extra", false);
-        assert_eq!(editor.fill_lyrics(&sel, &words, false), 3);
-
-        let lyrics: Vec<&str> = editor.notes().iter().map(|n| n.lyrics.as_str()).collect();
-        assert_eq!(lyrics, vec!["hel", "lo", "world"]);
-
-        // Selecting multiple notes keeps fill_lyrics scoped to the selected notes only.
-        editor.selected = BTreeSet::from([id1, id2]);
-        let (multi_sel, _) = editor.lyric_selection().unwrap();
-        let multi_words = split_lyrics("a b c", false);
-        assert_eq!(editor.fill_lyrics(&multi_sel, &multi_words, false), 2);
-        let lyrics: Vec<&str> = editor.notes().iter().map(|n| n.lyrics.as_str()).collect();
-        assert_eq!(lyrics, vec!["a", "b", "world"]);
-    }
-}

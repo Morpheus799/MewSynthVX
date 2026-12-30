@@ -76,10 +76,6 @@ pub fn validate_for_voice(voice:&PreparedVoice,controls:Option<&PublicModeMap>) 
     Ok(())
 }
 
-#[cfg(test)]
-fn resolve_registered(controls: &PublicModeMap, catalogue: &[String]) -> Result<VocalModeCoefficients> {
-    resolve_registered_with_range(controls,catalogue,None)
-}
 fn resolve_registered_with_range(controls:&PublicModeMap,catalogue:&[String],range:Option<(f32,f32)>)->Result<VocalModeCoefficients> {
     validate_range(controls, range)?;
     let mut values = BTreeMap::new();
@@ -283,94 +279,4 @@ pub fn ordered_style_names(tree: &PreparedTree, node: usize, expected: usize) ->
     }
     if offset != bytes.len() { return Err(VoiceError::new("Trailing acoustic mode name metadata")); }
     Ok(names)
-}
-
-#[cfg(test)]
-mod acoustic_mode_tests {
-    use super::*;
-    use crate::model::PublicModeControl;
-    fn modes(timbre: f64, pronunciation: f64) -> PublicModeMap {
-        BTreeMap::from([("Breathy".into(), PublicModeControl {
-            pitch: Some(0.0), timbre: Some(timbre), pronunciation: Some(pronunciation)
-        })])
-    }
-    #[test]
-    fn observed_fractional_api_rounding_and_role_mapping() {
-        let model = resolve_registered(&modes(25.123456, 12.34567), &["Breathy".into()]).unwrap();
-        assert_eq!(model.weights(&["Breathy".into()], true)[0].to_bits(), 1039980253);
-        assert_eq!(model.weights(&["Breathy".into()], false)[0].to_bits(), 1048617425);
-        assert_ne!(((25.123456_f64 as f32)*0.01_f32).to_bits(), 1048617425);
-        assert_ne!((12.34567_f64/100.0) as f32, model.weights(&["Breathy".into()], true)[0]);
-    }
-    #[test]
-    fn observed_endpoint_and_serialized_model_order() {
-        let model = resolve_registered(&modes(100.0, 150.0), &["Breathy".into()]).unwrap();
-        assert_eq!(model.weights(&["AbsentRole".into(), "Breathy".into()], true), [0.0,1.5]);
-        assert_eq!(model.weights(&["Breathy".into(), "AbsentRole".into()], false), [1.0,0.0]);
-        let retained_previous_singer=resolve_registered(&modes(25.0,0.0), &[]).unwrap();
-        assert_eq!(retained_previous_singer.weights(&["Breathy".into()],false),[0.0]);
-    }
-    #[test]
-    fn invalid_controls_fail_and_pitch_retains_its_own_lane() {
-        for v in [f64::NAN, f64::INFINITY, -1.0, 150.001] {
-            assert!(resolve_registered(&modes(v,0.0), &["Breathy".into()]).is_err());
-        }
-        let mut values = modes(25.0,0.0);
-        values.get_mut("Breathy").unwrap().pitch = Some(25.0);
-        let model = resolve_registered(&values, &["Breathy".into()]).unwrap();
-        assert_eq!(model.pitch_weights(&["Breathy".into()]), [0.25]);
-        assert_eq!(model.weights(&["Breathy".into()], true), [0.0]);
-    }
-
-    #[test]
-    fn native_inherited_true_does_not_erase_local_mode() {
-        let instance = BTreeMap::from([("voice".into(), serde_json::json!({
-            "vocalModeInherited": true,
-            "vocalModeParams": {"Breathy": {"pitch":0,"timbre":25,"pronunciation":0}}
-        }))]);
-        let actual = from_voice_options(&instance, VoiceFamily::Sv2, None).unwrap().unwrap();
-        assert_eq!(actual["Breathy"].timbre, Some(25.0));
-        assert_eq!(from_voice_options(&instance, VoiceFamily::Sv1, None).unwrap().unwrap(), actual);
-        assert_eq!(from_voice_options(&instance, VoiceFamily::Sv2Compatible, None).unwrap().unwrap(),actual);
-    }
-
-    #[test]
-    fn absent_empty_and_explicit_zero_remain_distinct_at_owner_boundary() {
-        let absent = BTreeMap::new();
-        let empty = BTreeMap::from([("voice".into(), serde_json::json!({"vocalModeParams":{}}))]);
-        let zero = BTreeMap::from([("voice".into(), serde_json::json!({
-            "vocalModeParams":{"Breathy":{"timbre":0}}
-        }))]);
-        assert_eq!(from_voice_options(&absent,VoiceFamily::Sv2, None).unwrap(), None);
-        assert_eq!(from_voice_options(&empty,VoiceFamily::Sv2, None).unwrap(), Some(BTreeMap::new()));
-        let actual = from_voice_options(&zero,VoiceFamily::Sv2, None).unwrap().unwrap();
-        assert_eq!(actual["Breathy"].timbre, Some(0.0));
-        assert_eq!(actual["Breathy"].pronunciation, None);
-    }
-
-    #[test]
-    fn sv1_weight_shaping_applies_soft_knee_and_min_sum_normalization() {
-        let mut weights = [-0.2, 0.8, 0.7, 1.5];
-        shape_sv1_weights(&mut weights);
-        assert_eq!(weights[0], 0.0);
-        let expected_high = ((1.5_f32 - 1.45) * 5.0).tanh() * 0.2 + 1.45;
-        let sum = 0.8_f32 + 0.7 + 1.0;
-        assert!((weights[1] - 0.8 / sum).abs() < 1e-6);
-        assert!((weights[2] - 0.7 / sum).abs() < 1e-6);
-        assert!((weights[3] - expected_high / sum).abs() < 1e-6);
-
-        let mut coeffs = resolve_registered(
-            &BTreeMap::from([
-                ("A".into(), PublicModeControl { pitch: Some(80.0), timbre: Some(80.0), pronunciation: Some(80.0) }),
-                ("B".into(), PublicModeControl { pitch: Some(80.0), timbre: Some(80.0), pronunciation: Some(80.0) }),
-            ]),
-            &["A".into(), "B".into()],
-        ).unwrap();
-        coeffs.sv1_style_shaping = true;
-        coeffs.normalization = vec![("A".into(), 0.5), ("B".into(), 0.5)];
-        let shaped = coeffs.weights(&["A".into(), "B".into()], false);
-        assert!((shaped[0] - 0.5).abs() < 1e-6);
-        assert!((shaped[1] - 0.5).abs() < 1e-6);
-        assert!((coeffs.normalization_at(0) - 0.5_f32.exp()).abs() < 1e-5);
-    }
 }

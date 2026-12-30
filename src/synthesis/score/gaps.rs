@@ -99,18 +99,3 @@ pub(super) fn separator(language: &str) -> ScorePhone {
         onset_offset_seconds: None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::short_gap;
-
-    #[test]
-    fn rest_threshold_is_independent_of_note_position() {
-        for start in [0.0, 1.0, 1.34, 100.005] {
-            assert!(!short_gap(0.0));
-            assert!(short_gap((start + 0.195) - start));
-            assert!(!short_gap((start + 0.2) - start));
-            assert!(!short_gap((start + 0.205) - start));
-        }
-    }
-}

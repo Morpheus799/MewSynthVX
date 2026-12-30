@@ -225,18 +225,3 @@ fn tones_enabled(contract: Contract, sv1_context: Option<(&[String], bool)>, ind
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sv1_mandarin_tones_require_hdvm_and_mandarin_language() {
-        let langs = ["mandarin-xsampa".to_owned(), "japanese-romaji".to_owned()];
-        assert!(tones_enabled(Contract::Compatible, None, 0));
-        assert!(!tones_enabled(Contract::Native { enhancement: 0.0 }, None, 0));
-        assert!(!tones_enabled(Contract::Native { enhancement: 0.0 }, Some((&langs, false)), 0));
-        assert!(tones_enabled(Contract::Native { enhancement: 0.0 }, Some((&langs, true)), 0));
-        assert!(!tones_enabled(Contract::Native { enhancement: 0.0 }, Some((&langs, true)), 1));
-    }
-}

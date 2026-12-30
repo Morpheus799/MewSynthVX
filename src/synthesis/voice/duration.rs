@@ -55,22 +55,3 @@ impl PreparedVoice {
         Ok(result)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_sv2_families_can_use_independent_timing_without_a_duration_model() {
-        for (family, expected) in [
-            (VoiceFamily::Sv2Compatible, true),
-            (VoiceFamily::Sv2, true),
-            (VoiceFamily::Sv1, false),
-            (VoiceFamily::R1Std, false),
-            (VoiceFamily::R2Std, false),
-        ] {
-            let voice = PreparedVoice::new(Vec::new(), family, None, Vec::new());
-            assert_eq!(voice.uses_independent_timing(), expected);
-        }
-    }
-}

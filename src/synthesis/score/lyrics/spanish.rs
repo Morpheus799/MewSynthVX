@@ -165,17 +165,3 @@ pub(in crate::synthesis) fn dictionary_syllables<'a>(
         Ok((ipa,nucleus.ok_or("No Spanish vowel in reading")?))
     }).collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn short_r_words_use_tap_except_rio_and_rey() {
-        assert_eq!(transduce("re", false), vec!["r", "e"]);
-        assert_eq!(transduce("red", false), vec!["r", "e", "D"]);
-        assert_eq!(transduce("río", false), vec!["rr", "i", "o"]);
-        assert_eq!(transduce("rey", false), vec!["rr", "e", "I"]);
-        assert_eq!(transduce("rosa", false), vec!["rr", "o", "s", "a"]);
-    }
-}

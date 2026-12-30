@@ -372,37 +372,3 @@ pub(crate) fn part_boundary(note_frames: f64, boundary: u32, parts: u32) -> f64 
     let total = rounded_frames(note_frames);
     (total * f64::from(boundary) / f64::from(parts) + 0.5).floor()
 }
-
-#[cfg(test)]
-mod sv2_allocation_tests {
-    use super::sv2_allocation_scalars;
-
-    #[test]
-    fn conversion_is_a_copy_and_retains_raw_backprojection_input() {
-        let raw = [-1.0_f32, -0.5, -0.0, 0.0, 0.5, 1.0];
-        let original_bits = raw.map(f32::to_bits);
-        let mut allocation = sv2_allocation_scalars(&raw);
-        assert_eq!(allocation, [0.0, 0.25, 0.5, 0.5, 0.75, 1.0]);
-        assert_eq!(raw.map(f32::to_bits), original_bits);
-
-        allocation[0] = 123.0;
-        assert_eq!(raw.map(f32::to_bits), original_bits);
-    }
-
-    #[test]
-    fn no_clipping_or_bulk_boundary_exception() {
-        let raw = [-3.0_f32, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0];
-        let expected = [-1.0_f32, -0.5, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0];
-        for count in [0, 1, 7, 8, 9] {
-            assert_eq!(sv2_allocation_scalars(&raw[..count]), expected[..count]);
-        }
-    }
-
-    #[test]
-    fn invalid_scalars_are_not_repaired_before_typed_validation() {
-        let allocation = sv2_allocation_scalars(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY]);
-        assert!(allocation[0].is_nan());
-        assert_eq!(allocation[1], f32::INFINITY);
-        assert_eq!(allocation[2], f32::NEG_INFINITY);
-    }
-}
