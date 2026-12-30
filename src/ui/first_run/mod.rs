@@ -82,7 +82,7 @@ pub fn show(app: &mut App, ctx: &Context) {
         Action::Reveal(folder) => {
             let shown = std::fs::create_dir_all(&folder)
                 .map_err(|error| format!("Cannot create {}: {error}", folder.display()))
-                .and_then(|()| rynthvx::platform::open_in_file_manager(&folder));
+                .and_then(|()| mewsynthvx::platform::open_in_file_manager(&folder));
             if let Err(error) = shown {
                 app.error = Some(error);
             }

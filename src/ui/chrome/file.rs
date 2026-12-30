@@ -81,7 +81,7 @@ fn export_menu(app: &mut App, ui: &mut Ui) {
             app.export_midi();
         }
         ui.menu_button(crate::i18n::t("Vocal Project"), |ui| {
-            for &(label, format, extension) in rynthvx::project_import::vocals::FORMATS {
+            for &(label, format, extension) in mewsynthvx::project_import::vocals::FORMATS {
                 if item(ui, label, "", app.can_export_vocals()) {
                     app.export_vocals(label, format, extension);
                 }

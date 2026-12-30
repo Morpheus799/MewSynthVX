@@ -3,7 +3,7 @@ use crate::{
     ui::theme::*,
 };
 use eframe::egui::*;
-use rynthvx::audio_analysis::ExtractLanguage;
+use mewsynthvx::audio_analysis::ExtractLanguage;
 
 pub fn show(app: &mut App, ctx: &Context) {
     let Some(mut state) = app.extract_notes.take() else {

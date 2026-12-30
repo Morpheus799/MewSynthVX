@@ -141,7 +141,7 @@ pub fn builtin(name: &str) -> Option<&'static ThemeFile> {
 }
 
 pub fn directory() -> Result<PathBuf, String> {
-    rynthvx::platform::config_directory().map(|root| root.join("themes"))
+    mewsynthvx::platform::config_directory().map(|root| root.join("themes"))
 }
 
 /// File name for a theme: its name with path-hostile characters replaced.

@@ -1,13 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use rynthvx::{app, crash_log, synthesis, ui};
+use mewsynthvx::{app, crash_log, synthesis, ui};
 
 fn main() -> eframe::Result {
     if synthesis::phone_conversion::run_extraction_helper() { return Ok(()); }
     crash_log::install();
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    rynthvx::platform::file_association::register_installed_editor();
-    let (preferences, preferences_error) = match rynthvx::settings_store::path("preferences.json")
+    mewsynthvx::platform::file_association::register_installed_editor();
+    let (preferences, preferences_error) = match mewsynthvx::settings_store::path("preferences.json")
         .and_then(|path| ui::settings::Preferences::load(&path))
     {
         Ok(preferences) => (preferences, None),

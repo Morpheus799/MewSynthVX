@@ -106,10 +106,10 @@ fn paste_text(app: &mut App, ctx: &Context, text: &str) {
         data.remove::<Request>(request_id());
         request
     });
-    if !rynthvx::clipboard::is_marker(text) {
+    if !mewsynthvx::clipboard::is_marker(text) {
         return;
     }
-    let content = match rynthvx::clipboard::read(text) {
+    let content = match mewsynthvx::clipboard::read(text) {
         Ok(content) => content,
         Err(error) => {
             app.status = error;

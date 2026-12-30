@@ -8,7 +8,7 @@ pub(in crate::editor) mod regions;
 use super::Editor;
 use crate::model::*;
 use plan::PastePlan;
-use rynthvx::clipboard::{self, Content};
+use mewsynthvx::clipboard::{self, Content};
 type NoteClipboard = Content;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -70,7 +70,7 @@ pub(super) fn connect(
     let connection = input
         .connect(
             &port,
-            "rynthv-input",
+            "MewSynthVX-input",
             move |_, message, _| {
                 if let Ok(recording) = recording.lock()
                     && *recording

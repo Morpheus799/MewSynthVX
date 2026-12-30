@@ -10,7 +10,7 @@ fn avx2_available() -> bool {
     {
         static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         if *DISABLED
-            .get_or_init(|| std::env::var_os("RYNTHV_DIAGNOSTIC_SSE2").is_some_and(|s| s == "1"))
+            .get_or_init(|| crate::platform::resource_env("DIAGNOSTIC_SSE2").is_some_and(|s| s == "1"))
         {
             return false;
         }

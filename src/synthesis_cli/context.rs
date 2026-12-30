@@ -1,4 +1,4 @@
-use rynthvx::synthesis::voice::{VoiceInventory, session_identity};
+use mewsynthvx::synthesis::voice::{VoiceInventory, session_identity};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, ffi::OsString, path::PathBuf};
 use zeroize::Zeroizing;

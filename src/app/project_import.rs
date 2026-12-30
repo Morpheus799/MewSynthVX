@@ -1,7 +1,7 @@
 use super::{App, MidiImportMode};
 use crate::{editor::Editor, ui};
 use eframe::egui::Context;
-use rynthvx::{
+use mewsynthvx::{
     midi::OverlapHandling,
     project_import::Imported,
     storage::{LoadedProject, Sv1MigrationOptions, apply_sv1_migration},
@@ -18,7 +18,7 @@ enum Phase {
         saved_path: Option<PathBuf>,
         include_expression: bool,
         selected: Vec<bool>,
-        kinds: Vec<rynthvx::midi::MidiTrackKind>,
+        kinds: Vec<mewsynthvx::midi::MidiTrackKind>,
     },
     Sv1Migration {
         imported: Imported,
@@ -107,7 +107,7 @@ impl App {
         match std::thread::Builder::new()
             .name("project-import".into())
             .spawn(move || {
-                let _ = tx.send(rynthvx::project_import::convert(&source).map(|p| (p, None)));
+                let _ = tx.send(mewsynthvx::project_import::convert(&source).map(|p| (p, None)));
                 wake.request_repaint();
             }) {
             Ok(_) => {
@@ -208,8 +208,8 @@ impl App {
         if converted.musicxml {
             let selected = converted.project.tracks.iter().map(|track| !track.main_group.notes.is_empty()).collect();
             let kinds = converted.project.tracks.iter().map(|track| {
-                if track.is_instrument() { rynthvx::midi::MidiTrackKind::Instrument }
-                else { rynthvx::midi::MidiTrackKind::Voice }
+                if track.is_instrument() { mewsynthvx::midi::MidiTrackKind::Instrument }
+                else { mewsynthvx::midi::MidiTrackKind::Voice }
             }).collect();
             self.project_import = Some(Import {
                 phase: Phase::MusicXml {
@@ -249,7 +249,7 @@ impl App {
                 match ui::musicxml_import::dialog(ctx, &import.source, &imported.project,
                     &mut selected, &mut kinds, &mut include_expression) {
                     Some(true) => {
-                        if let Err(error) = rynthvx::project_import::musicxml::apply_options(
+                        if let Err(error) = mewsynthvx::project_import::musicxml::apply_options(
                             &mut imported.project, &selected, &kinds, include_expression,
                             &self.preferences.editor.default_lyrics,
                         ) {

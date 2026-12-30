@@ -1,1 +1,27 @@
+#include <winver.h>
 1 ICON "assets/branding/app-icon.ico"
+
+1 VERSIONINFO
+FILEVERSION MEW_FILE_VERSION
+PRODUCTVERSION MEW_FILE_VERSION
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Morpheus799"
+            VALUE "FileDescription", "MewSynthVX"
+            VALUE "FileVersion", MEW_VERSION_NUMBER
+            VALUE "InternalName", "MewSynthVX"
+            VALUE "OriginalFilename", "MewSynthVX.exe"
+            VALUE "ProductName", "MewSynthVX"
+            VALUE "ProductVersion", MEW_VERSION_NAME
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

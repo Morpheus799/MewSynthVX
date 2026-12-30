@@ -15,8 +15,8 @@ struct SystemInfo {
 fn system_info() -> &'static SystemInfo {
     static INFO: OnceLock<SystemInfo> = OnceLock::new();
     INFO.get_or_init(|| SystemInfo {
-        os: rynthvx::platform::os_name(),
-        cpu: rynthvx::platform::cpu_name(),
+        os: mewsynthvx::platform::os_name(),
+        cpu: mewsynthvx::platform::cpu_name(),
     })
 }
 
@@ -56,7 +56,7 @@ fn header(ui: &mut Ui) {
         ui.add(Label::new(wordmark).selectable(false));
         ui.add_space(4.0);
         let version = ui.painter().layout_no_wrap(
-            env!("CARGO_PKG_VERSION").to_owned(),
+            crate::VERSION_NAME.to_owned(),
             FontId::proportional(12.0),
             MUTED(),
         );
@@ -68,18 +68,18 @@ fn header(ui: &mut Ui) {
 
 fn details(ui: &mut Ui) {
     let info = system_info();
-    let commit = env!("RYNTHVX_COMMIT");
+    let commit = env!("MEWSYNTHVX_COMMIT");
     let build = if commit.is_empty() {
-        env!("RYNTHVX_BUILD_TIME").to_owned()
+        env!("MEWSYNTHVX_BUILD_TIME").to_owned()
     } else {
-        format!("{} · {commit}", env!("RYNTHVX_BUILD_TIME"))
+        format!("{} · {commit}", env!("MEWSYNTHVX_BUILD_TIME"))
     };
     Grid::new("about-details")
         .num_columns(2)
         .spacing(vec2(18.0, 10.0))
         .show(ui, |ui| {
             for (label, value) in [
-                ("Version", env!("CARGO_PKG_VERSION")),
+                ("Version number", crate::VERSION_NUMBER),
                 ("Build", build.as_str()),
                 ("OS", info.os.as_str()),
                 ("CPU", info.cpu.as_str()),

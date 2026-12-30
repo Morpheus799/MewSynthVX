@@ -13,7 +13,7 @@ mod widgets;
 pub use navigation::set_viewport;
 use crate::app::App;
 use eframe::egui::*;
-use rynthvx::scripting::worker::{self,Entry,Event,Job};
+use mewsynthvx::scripting::worker::{self,Entry,Event,Job};
 use serde_json::{Value,json};
 use std::{collections::VecDeque,path::PathBuf};
 pub(super) struct Running{
@@ -31,8 +31,8 @@ impl State{
     pub fn stop(&mut self){self.abort();self.scan=None;self.language=None;self.project=None;}
     fn abort(&mut self){self.dialogs.clear();self.running.clear();self.load_panels=false;}
     fn scan(&mut self)->Result<(),String>{
-        self.root = rynthvx::scripting::directory()?;
-        let paths=rynthvx::scripting::scan()?;self.abort();self.entries.clear();
+        self.root = mewsynthvx::scripting::directory()?;
+        let paths=mewsynthvx::scripting::scan()?;self.abort();self.entries.clear();
         self.language=Some(crate::i18n::language());self.scan=Some(paths.into());Ok(())
     }
 }
@@ -92,7 +92,7 @@ pub fn poll(app:&mut App,ctx:&Context){
         let mut context=context::selection(app);let signature=context.to_string();
         if signature!=running.last_context{
             if running.revision!=app.editor.revision&&!app.editor.is_editing(){
-                match rynthvx::scripting::snapshot::encode(&app.editor.project){
+                match mewsynthvx::scripting::snapshot::encode(&app.editor.project){
                     Ok(snapshot)=>{context["project"]=snapshot.clone();running.baseline=snapshot;running.revision=app.editor.revision;},
                     Err(e)=>{app.error=Some(e);continue;},
                 }

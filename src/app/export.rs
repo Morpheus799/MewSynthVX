@@ -26,7 +26,7 @@ impl App {
             path.with_extension("mid")
         };
         let project = self.project_for_save();
-        match rynthvx::midi::export::export_project(&path, &project) {
+        match mewsynthvx::midi::export::export_project(&path, &project) {
             Ok(()) => self.status = crate::lformat!("Exported MIDI: {}", path.display()),
             Err(error) => self.error = Some(error),
         }
@@ -70,7 +70,7 @@ impl App {
             path.with_extension("ust")
         };
         let track: &Track = self.editor.current_track();
-        match rynthvx::storage::ust_export::export_group_ust(
+        match mewsynthvx::storage::ust_export::export_group_ust(
             &path,
             &self.editor.project,
             track,
@@ -115,7 +115,7 @@ impl App {
         match std::thread::Builder::new()
             .name("vocal-export".into())
             .spawn(move || {
-                let result = rynthvx::project_import::vocals::export(project, &path, format)
+                let result = mewsynthvx::project_import::vocals::export(project, &path, format)
                     .map(|()| crate::lformat!("Exported vocals to {}", path.display()));
                 let _ = sender.send(result);
                 wake.request_repaint();

@@ -1,5 +1,5 @@
 use super::args::RenderArgs;
-use rynthvx::synthesis::{
+use mewsynthvx::synthesis::{
     audio::save_wav,
     engine,
     score::ExplicitScore,
@@ -15,7 +15,7 @@ pub fn run(
     voice: &PreparedVoice,
 ) -> Result<Value, String> {
     let settings = SynthesisSettings::load()?;
-    rynthvx::synthesis::execution::scope_gru_weights(settings.experiments.zero_gru_weights, || {
+    mewsynthvx::synthesis::execution::scope_gru_weights(settings.experiments.zero_gru_weights, || {
         run_with_settings(args, inventory, voice, &settings)
     })
 }
@@ -65,7 +65,7 @@ fn run_with_settings(
             identity_source = "global settings override";
             value
         } else {
-            let saved = rynthvx::synthesis::voice::session_identity::saved_identity(
+            let saved = mewsynthvx::synthesis::voice::session_identity::saved_identity(
                 &config.name,
                 voice.family.model_version(),
             ).map_err(|error| error.to_string())?;
@@ -80,7 +80,7 @@ fn run_with_settings(
     };
     #[cfg(feature = "synth-profile")]
     if args.profile.is_some() {
-        rynthvx::synthesis::profiling::start();
+        mewsynthvx::synthesis::profiling::start();
     }
     let started = Instant::now();
     let output = engine::synthesize(voice, identity, &phrase, |stage| {
@@ -91,9 +91,9 @@ fn run_with_settings(
     let render_ms = started.elapsed().as_secs_f64() * 1000.0;
     #[cfg(feature = "synth-profile")]
     if let Some(path) = &args.profile {
-        let profile = rynthvx::synthesis::profiling::finish();
+        let profile = mewsynthvx::synthesis::profiling::finish();
         let bytes = serde_json::to_vec_pretty(&profile).map_err(|error| error.to_string())?;
-        rynthvx::storage::atomic_write(path, &bytes)?;
+        mewsynthvx::storage::atomic_write(path, &bytes)?;
     }
     let output = output?;
     let started = Instant::now();

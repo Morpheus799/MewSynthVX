@@ -101,7 +101,7 @@ pub fn extract(settings: &Settings, audio: &RenderedAudio, origin: f64, language
         settings.tifa.validate()?;
         Some(locale)
     };
-    let dir = std::env::temp_dir().join(format!("rynthvx-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("mewsynthvx-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&dir).map_err(|e| e.to_string())?;
     let work = Scratch(dir);
     let wav = work.0.join("clip.wav");

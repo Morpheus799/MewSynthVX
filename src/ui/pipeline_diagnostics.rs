@@ -28,7 +28,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
         ui.add(Label::new(path.display().to_string()).wrap());
         if ui.button(crate::i18n::t("Open Log Folder")).clicked()
             && let Some(parent) = path.parent()
-            && let Err(error) = rynthvx::platform::open_in_file_manager(parent)
+            && let Err(error) = mewsynthvx::platform::open_in_file_manager(parent)
         {
             app.error = Some(error);
         }
@@ -95,7 +95,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
         {
             let result = serde_json::to_vec_pretty(snapshot.as_ref())
                 .map_err(|error| error.to_string())
-                .and_then(|bytes| rynthvx::storage::atomic_write(&path, &bytes));
+                .and_then(|bytes| mewsynthvx::storage::atomic_write(&path, &bytes));
             if let Err(error) = result {
                 app.error = Some(error);
             }

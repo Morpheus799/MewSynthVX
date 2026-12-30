@@ -50,7 +50,7 @@ impl App {
             .set_title(crate::i18n::t("Import Project"))
             .add_filter(
                 crate::i18n::t("Vocal Project"),
-                rynthvx::project_import::EXTENSIONS,
+                mewsynthvx::project_import::EXTENSIONS,
             )
             .pick_file()
         else {
@@ -79,9 +79,9 @@ impl App {
         ui::tempo_input::finish(self);
         self.commit_lyric();
         self.editor.finish();
-        if rynthvx::project_import::is_midi(&path) {
+        if mewsynthvx::project_import::is_midi(&path) {
             self.begin_midi_path(path, mode, ctx);
-        } else if rynthvx::project_import::supports(&path) {
+        } else if mewsynthvx::project_import::supports(&path) {
             self.begin_project_import(path, mode, ctx);
         } else {
             self.error = Some("PROJECT_UNSUPPORTED_FORMAT".into());

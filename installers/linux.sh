@@ -37,12 +37,12 @@ tail -n +"$start" "$0" | tar -xzf - -C "$stage"
 if [[ $mode != --vst3 ]]; then
     mkdir -p "$app" "$HOME/.local/bin" "$HOME/.local/share/applications"
     cp -R --remove-destination "$stage/standalone/." "$app/"
-    ln -sfn "$app/rynthvx" "$HOME/.local/bin/mewsynthvx"
+    ln -sfn "$app/mewsynthvx" "$HOME/.local/bin/mewsynthvx"
     cat > "$HOME/.local/share/applications/mewsynthvx.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=MewSynthVX
-Exec="$app/rynthvx" %f
+Exec="$app/mewsynthvx" %f
 Icon=$app/app-icon.png
 Categories=AudioVideo;Audio;Music;
 Terminal=false

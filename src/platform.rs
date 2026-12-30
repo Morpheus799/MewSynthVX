@@ -11,6 +11,12 @@ mod windows;
 
 pub use system::{cpu_name, os_name};
 
+/// Prefer the fork's variable while continuing to honor existing resource overrides.
+pub(crate) fn resource_env(key: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(format!("MEWSYNTHVX_{key}"))
+        .or_else(|| std::env::var_os(format!("RYNTHV_{key}")))
+}
+
 pub fn context_directory() -> Result<PathBuf, String> {
     #[cfg(windows)]
     {

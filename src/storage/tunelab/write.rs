@@ -79,7 +79,7 @@ pub(super) fn project(p: &Project) -> Result<Value> {
                 part["startOffset"] = json!(0);
                 part["endOffset"] = json!(0);
             }
-            part["__rynthvOrder"] = t
+            part["__mewSynthVXOrder"] = t
                 .main_ref
                 .extra
                 .get("rynthvTuneLabPartOrder")
@@ -156,7 +156,7 @@ pub(super) fn project(p: &Project) -> Result<Value> {
                 }
                 controls::write_curves(g, &mut part);
                 controls::write_voice(r, &mut part);
-                part["__rynthvOrder"] = r
+                part["__mewSynthVXOrder"] = r
                     .extra
                     .get("rynthvTuneLabPartOrder")
                     .cloned()
@@ -167,9 +167,9 @@ pub(super) fn project(p: &Project) -> Result<Value> {
     }
     for track in &mut tracks {
         let parts = track["parts"].as_array_mut().unwrap();
-        parts.sort_by_key(|part| part["__rynthvOrder"].as_u64().unwrap_or(u64::MAX));
+        parts.sort_by_key(|part| part["__mewSynthVXOrder"].as_u64().unwrap_or(u64::MAX));
         for part in parts {
-            part.as_object_mut().unwrap().remove("__rynthvOrder");
+            part.as_object_mut().unwrap().remove("__mewSynthVXOrder");
         }
     }
     out["tracks"] = json!(tracks);

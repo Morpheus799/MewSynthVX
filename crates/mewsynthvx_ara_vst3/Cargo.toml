@@ -1,0 +1,17 @@
+[package]
+name = "mewsynthvx_ara_vst3"
+version.workspace = true
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+mewsynthvx = { path = "../.." }
+mewsynthvx_vst3_common = { path = "../mewsynthvx_vst3_common" }
+ara2_sys = { path = "../ara2_sys" }
+vst3 = "=0.3.0"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.151", features = ["float_roundtrip"] }
+uuid = { version = "=1.27.0", features = ["v4"] }

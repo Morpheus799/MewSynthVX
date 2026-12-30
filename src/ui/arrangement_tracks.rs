@@ -81,9 +81,9 @@ pub fn show(app: &mut App, ui: &mut Ui, timeline_left: f32, scroll: f32) {
                 ui.close();
             }
             ui.separator();
-            let enabled=(rynthvx::clipboard::can_paste_notes() || rynthvx::clipboard::can_paste_groups()) && !app.editor.is_editing();
+            let enabled=(mewsynthvx::clipboard::can_paste_notes() || mewsynthvx::clipboard::can_paste_groups()) && !app.editor.is_editing();
             for (label,linked) in [("Paste",false),("Paste as Linked Groups",true)] {
-                if ui.add_enabled(enabled && (!linked || rynthvx::clipboard::can_paste_groups()),Button::new(crate::i18n::t(label))).clicked(){
+                if ui.add_enabled(enabled && (!linked || mewsynthvx::clipboard::can_paste_groups()),Button::new(crate::i18n::t(label))).clicked(){
                     let at=ui.ctx().data(|d|d.get_temp::<i64>(context_id)).unwrap_or(0);
                     if linked {
                         super::chrome::edit::request_group_paste(app,ui.ctx(),track.id,at,true);

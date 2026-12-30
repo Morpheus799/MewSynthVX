@@ -109,7 +109,7 @@ fn default_folder(app: &mut App, ui: &mut Ui, root: Result<PathBuf, String>) -> 
 }
 
 fn reveal(app: &mut App, path: &Path) {
-    if let Err(error) = rynthvx::platform::open_in_file_manager(path) {
+    if let Err(error) = mewsynthvx::platform::open_in_file_manager(path) {
         app.error = Some(error);
     }
 }

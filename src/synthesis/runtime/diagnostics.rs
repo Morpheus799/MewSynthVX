@@ -70,8 +70,8 @@ impl Runtime {
             .collect();
         json!({
             "schema_version": 1, "process_id": std::process::id(),
-            "build": {"version": env!("CARGO_PKG_VERSION"), "debug": cfg!(debug_assertions),
-                "commit": env!("RYNTHVX_COMMIT"), "built_at": env!("RYNTHVX_BUILD_TIME"),
+            "build": {"version": crate::VERSION_NAME, "versionNumber": crate::VERSION_NUMBER, "debug": cfg!(debug_assertions),
+                "commit": env!("MEWSYNTHVX_COMMIT"), "built_at": env!("MEWSYNTHVX_BUILD_TIME"),
                 "available_parallelism": std::thread::available_parallelism().map(|value| value.get()).ok()},
             "captured_epoch_ms": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis(),
             "project_revision": self.last_revision, "request_serial": self.request_serial,

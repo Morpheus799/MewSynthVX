@@ -27,11 +27,11 @@ pub fn start(dir: TempDir, project: Option<&Path>) -> Result<(), String> {
         shell
     };
     command
-        .env("RVX_PID", std::process::id().to_string())
-        .env("RVX_OLD", exe)
-        .env("RVX_PROJECT", project.unwrap_or(Path::new("")))
-        .env("RVX_DIR", dir.path())
-        .env("RVX_SETUP", dir.path().join(super::release::FILE))
+        .env("MEWSYNTHVX_UPDATE_PID", std::process::id().to_string())
+        .env("MEWSYNTHVX_UPDATE_OLD", exe)
+        .env("MEWSYNTHVX_UPDATE_PROJECT", project.unwrap_or(Path::new("")))
+        .env("MEWSYNTHVX_UPDATE_DIR", dir.path())
+        .env("MEWSYNTHVX_UPDATE_SETUP", dir.path().join(super::release::FILE))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

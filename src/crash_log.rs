@@ -17,7 +17,7 @@ pub fn install() {
             info.payload_as_str().unwrap_or("non-text panic payload"),
             std::backtrace::Backtrace::force_capture(),
         );
-        if let Ok(directory) = rynthvx::platform::settings_directory()
+        if let Ok(directory) = mewsynthvx::platform::settings_directory()
             && std::fs::create_dir_all(&directory).is_ok()
             && let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(directory.join("crash.log"))
         {

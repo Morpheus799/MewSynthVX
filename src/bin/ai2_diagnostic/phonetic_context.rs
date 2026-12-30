@@ -1,5 +1,5 @@
 //! Execute modern conditioning from score-derived scalars and named phones.
-use rynthvx::{
+use mewsynthvx::{
     model::{Language, NotePerformance},
     synthesis::{
         stages::f0::{

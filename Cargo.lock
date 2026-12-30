@@ -2254,6 +2254,110 @@ dependencies = [
 ]
 
 [[package]]
+name = "mewsynthvx"
+version = "1.5.0"
+dependencies = [
+ "aes",
+ "anyhow",
+ "arboard",
+ "blake3",
+ "blowfish",
+ "cbc",
+ "cpal",
+ "eframe",
+ "egui_extras",
+ "encoding_rs",
+ "find-msvc-tools",
+ "flate2",
+ "half",
+ "image",
+ "librnni",
+ "matrixmultiply",
+ "midir",
+ "midly",
+ "num-bigint",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "open",
+ "rayon",
+ "rfd",
+ "roxmltree",
+ "rustfft",
+ "semver",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "sha2",
+ "smallvec",
+ "symphonia",
+ "tempfile",
+ "toml_edit",
+ "trash",
+ "unicode-normalization",
+ "unicode-script",
+ "unicode-segmentation",
+ "uuid",
+ "wasmi",
+ "wgpu",
+ "whatlang",
+ "xxhash-rust",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "mewsynthvx_ara_vst3"
+version = "1.5.0"
+dependencies = [
+ "ara2_sys",
+ "mewsynthvx",
+ "mewsynthvx_vst3_common",
+ "serde",
+ "serde_json",
+ "uuid",
+ "vst3",
+]
+
+[[package]]
+name = "mewsynthvx_phone_helper"
+version = "1.5.0"
+dependencies = [
+ "sha2",
+ "uuid",
+]
+
+[[package]]
+name = "mewsynthvx_plugin_vst3"
+version = "1.5.0"
+dependencies = [
+ "mewsynthvx",
+ "mewsynthvx_vst3_common",
+ "serde",
+ "serde_json",
+ "vst3",
+]
+
+[[package]]
+name = "mewsynthvx_vst3_common"
+version = "1.5.0"
+dependencies = [
+ "arboard",
+ "eframe",
+ "egui-baseview",
+ "egui_extras",
+ "libc",
+ "mewsynthvx",
+ "pollster 0.4.0",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "uuid",
+ "vst3",
+ "wgpu",
+ "windows",
+]
+
+[[package]]
 name = "midir"
 version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3492,109 +3596,6 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
-
-[[package]]
-name = "rynthv_ara_vst3"
-version = "1.5.0-mew"
-dependencies = [
- "ara2_sys",
- "rynthv_vst3_common",
- "rynthvx",
- "serde",
- "serde_json",
- "uuid",
- "vst3",
-]
-
-[[package]]
-name = "rynthv_plugin_vst3"
-version = "1.5.0-mew"
-dependencies = [
- "rynthv_vst3_common",
- "rynthvx",
- "serde",
- "serde_json",
- "vst3",
-]
-
-[[package]]
-name = "rynthv_vst3_common"
-version = "1.5.0-mew"
-dependencies = [
- "arboard",
- "eframe",
- "egui-baseview",
- "egui_extras",
- "libc",
- "pollster 0.4.0",
- "raw-window-handle",
- "rynthvx",
- "serde",
- "serde_json",
- "uuid",
- "vst3",
- "wgpu",
- "windows",
-]
-
-[[package]]
-name = "rynthvx"
-version = "1.5.0-mew"
-dependencies = [
- "aes",
- "anyhow",
- "arboard",
- "blake3",
- "blowfish",
- "cbc",
- "cpal",
- "eframe",
- "egui_extras",
- "encoding_rs",
- "find-msvc-tools",
- "flate2",
- "half",
- "image",
- "librnni",
- "matrixmultiply",
- "midir",
- "midly",
- "num-bigint",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "open",
- "rayon",
- "rfd",
- "roxmltree",
- "rustfft",
- "semver",
- "serde",
- "serde-saphyr",
- "serde_json",
- "sha2",
- "smallvec",
- "symphonia",
- "tempfile",
- "trash",
- "unicode-normalization",
- "unicode-script",
- "unicode-segmentation",
- "uuid",
- "wasmi",
- "wgpu",
- "whatlang",
- "xxhash-rust",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "rynthvx_phone_helper"
-version = "1.5.0-mew"
-dependencies = [
- "sha2",
- "uuid",
-]
 
 [[package]]
 name = "same-file"

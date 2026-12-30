@@ -92,8 +92,8 @@ impl Updater {
             Ok(Event::Checked(Some(update))) => {
                 if self.visible
                     || (!self.manual
-                        && update.version.to_string() != env!("CARGO_PKG_VERSION")
-                        && self.prefs.ignored != update.version.to_string())
+                        && !update.is_current()
+                        && self.prefs.ignored != update.version_name)
                 {
                     self.offer = Some(update);
                     self.visible = true;
@@ -201,12 +201,12 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                     dismiss = ui.button(t("Cancel")).clicked();
                 });
             } else if let Some(update) = &updater.offer {
-                ui.strong(format!("MewSynthVX {}", update.version));
-                let reinstall = update.version.to_string() == env!("CARGO_PKG_VERSION");
+                ui.strong(format!("MewSynthVX {}", update.version_name));
+                let reinstall = update.is_current();
                 if reinstall {
                     ui.label(t("MewSynthVX is up to date."));
                 }
-                let url = format!("{}/tag/v{}", release::REPO, update.version);
+                let url = format!("{}/tag/v{}", release::REPO, update.version_name);
                 if ui.link(t("Release notes")).clicked() {
                     if let Err(error) = open::that_detached(&url) {
                         app.error = Some(error.to_string());
@@ -242,12 +242,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                     if plugin || update.asset == release::PORTABLE {
                         let label = if plugin { "Download installer" } else { "Download portable ZIP" };
                         if ui.button(t(label)).clicked() {
-                            if let Err(error) = open::that_detached(format!(
-                                "{}/download/v{}/{}",
-                                release::REPO,
-                                update.version,
-                                update.asset
-                            )) {
+                            if let Err(error) = open::that_detached(update.asset_url()) {
                                 app.error = Some(error.to_string());
                             }
                         }
@@ -276,7 +271,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                         dismiss = true;
                     }
                     if !reinstall && ui.button(t("Skip this version")).clicked() {
-                        updater.prefs.ignored = update.version.to_string();
+                        updater.prefs.ignored = update.version_name.clone();
                         dismiss = true;
                     }
                 });

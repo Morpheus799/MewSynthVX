@@ -48,7 +48,7 @@ runs:
         CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
       run: |
         $timer = [Diagnostics.Stopwatch]::StartNew()
-        cargo build --profile $env:MEW_PROFILE --locked --timings -p rynthvx -p rynthv_plugin_vst3 -p rynthv_ara_vst3 --lib --bin rynthvx
+        cargo build --profile $env:MEW_PROFILE --locked --timings -p mewsynthvx -p mewsynthvx_plugin_vst3 -p mewsynthvx_ara_vst3 --lib --bin mewsynthvx
         if ($LASTEXITCODE) { throw "Cargo build failed" }
         $summary = "Cargo ($env:MEW_PROFILE) on $env:RUNNER_OS $env:RUNNER_ARCH took $([int]$timer.Elapsed.TotalSeconds)s. Exact cache hit = $env:CACHE_HIT."
         Write-Host $summary
@@ -65,8 +65,9 @@ runs:
           choco install innosetup --yes --no-progress
           if ($LASTEXITCODE) { throw "Inno Setup installation failed" }
         }
-        $version = (Get-Content Cargo.toml | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
-        & $compiler "/DAppRelease=$version" "/DBuildProfile=$env:MEW_PROFILE" installers/windows.iss
+        $binary = (Get-Item -LiteralPath "target/$env:MEW_PROFILE/mewsynthvx.exe").VersionInfo
+        if (!$binary.FileVersion -or !$binary.ProductVersion) { throw "Missing editor version information" }
+        & $compiler "/DAppNumber=$($binary.FileVersion)" "/DAppRelease=$($binary.ProductVersion)" "/DBuildProfile=$env:MEW_PROFILE" installers/windows.iss
         if ($LASTEXITCODE) { throw "Installer compilation failed" }
     - if: runner.os != 'Windows'
       shell: bash

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const STUDIO: &str = "Synthesizer V Studio 2 Pro";
-const HELPER: &str = "rynthvx-phone-helper.exe";
+const HELPER: &str = "mewsynthvx-phone-helper.exe";
 
 fn prefix_for(path: &Path) -> Option<&Path> {
     path.ancestors()

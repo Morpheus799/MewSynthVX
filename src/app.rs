@@ -204,7 +204,7 @@ impl App {
         graphics_backend: ui::settings::GraphicsBackend,
     ) -> Self {
         #[cfg(target_os = "macos")]
-        rynthvx::platform::macos::route_quit_through_close();
+        mewsynthvx::platform::macos::route_quit_through_close();
         Self::new_in_context(
             &cc.egui_ctx,
             cc.wgpu_render_state.clone(),
@@ -229,7 +229,7 @@ impl App {
         ui::theme::install(egui_ctx);
         crate::i18n::set_language(preferences.language);
         let mut error = ui::theme::fonts(egui_ctx).err();
-        let settings_path = match rynthvx::settings_store::path("workspace.json") {
+        let settings_path = match mewsynthvx::settings_store::path("workspace.json") {
             Ok(path) => Some(path),
             Err(message) => {
                 error = Some(message);
@@ -403,9 +403,9 @@ impl App {
         self.version_prompt = None;
         if storage::ProjectFormat::from_path(&path).is_none() {
             let ctx = self.context.clone();
-            if rynthvx::project_import::is_midi(&path) {
+            if mewsynthvx::project_import::is_midi(&path) {
                 self.begin_midi_path(path, MidiImportMode::NewProject, &ctx);
-            } else if rynthvx::project_import::supports(&path) {
+            } else if mewsynthvx::project_import::supports(&path) {
                 self.begin_project_import(path, MidiImportMode::NewProject, &ctx);
             } else {
                 self.error = Some("PROJECT_UNSUPPORTED_FORMAT".into());
@@ -520,13 +520,13 @@ impl App {
             FileAction::Open => {
                 if self.pending_open_dialog.is_none() {
                     let mut extensions = vec![storage::ProjectFormat::Rvp.extension()];
-                    extensions.extend_from_slice(rynthvx::project_import::EXTENSIONS);
+                    extensions.extend_from_slice(mewsynthvx::project_import::EXTENSIONS);
                     let label = crate::i18n::t("Vocal Project").to_owned();
                     let (tx, rx) = mpsc::channel();
                     let wake = ctx.clone();
                     let host = Arc::clone(&self.host);
                     if std::thread::Builder::new()
-                        .name("rynthv-open-dialog".into())
+                        .name("mewsynthvx-open-dialog".into())
                         .spawn(move || {
                             let picked = rfd::FileDialog::new()
                                 .add_filter(&label, &extensions)
@@ -596,7 +596,7 @@ impl App {
             && json != *previous
         {
             let path = settings_path.with_file_name("preferences.json");
-            let result = rynthvx::settings_store::save(&path, &self.preferences);
+            let result = mewsynthvx::settings_store::save(&path, &self.preferences);
             match result {
                 Ok(()) => self.last_preferences = Some(json),
                 Err(error) => self.error = Some(error),
@@ -741,7 +741,7 @@ impl App {
                 self.error=Some(crate::i18n::t("A project import is already running.").into());
             } else if storage::ProjectFormat::from_path(path) == Some(storage::ProjectFormat::Rvp) {
                 self.request_file(FileAction::OpenPath(path.clone()), &ctx);
-            } else if rynthvx::project_import::supports(path) {
+            } else if mewsynthvx::project_import::supports(path) {
                 self.dropped_project = Some(path.clone());
             } else if instrumental::supports(path) {
                 self.import_audio_path(None, path.clone(), &ctx);

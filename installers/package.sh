@@ -5,7 +5,6 @@ case "$profile" in
     release|fast) ;;
     *) echo "Expected release or fast" >&2; exit 2 ;;
 esac
-version=$(awk -F '"' '/^version =/{print $2;exit}' Cargo.toml)
 mkdir -p dist
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -21,8 +20,14 @@ elif [[ ${CARGO_BUILD_TARGET:-} == x86_64-apple-darwin ]]; then
 fi
 if [[ $os == Darwin ]]; then
     # Bundle and package versions are numeric. Keep the release name in the app.
-    bundle_version=${version%-mew}
-    lipo "$build/rynthvx" -verify_arch "$arch"
+    versions=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c '
+import json, sys
+workspace = json.load(sys.stdin)
+print(next(p["version"] for p in workspace["packages"] if p["name"] == "mewsynthvx"),
+      workspace["metadata"]["mewsynthvx"]["version-name"])
+')
+    read -r bundle_version version_name <<< "$versions"
+    lipo "$build/mewsynthvx" -verify_arch "$arch"
     lipo "$build/std-resources/r1/libr1_llsm2.dylib" -verify_arch "$arch"
     app="$stage/standalone/Applications/MewSynthVX.app/Contents"
     plugins="$stage/vst3/Library/Audio/Plug-Ins/VST3"
@@ -37,7 +42,7 @@ if [[ $os == Darwin ]]; then
 <key>CFBundleExecutable</key><string>$3</string>
 <key>CFBundleShortVersionString</key><string>$bundle_version</string>
 <key>CFBundleVersion</key><string>$bundle_version</string>
-<key>CFBundleGetInfoString</key><string>$3 $version</string>
+<key>CFBundleGetInfoString</key><string>$3 $version_name</string>
 <key>CFBundlePackageType</key><string>$4</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleIconFile</key><string>MewSynthVX.icns</string>
@@ -52,20 +57,20 @@ EOF
     done
     iconutil -c icns "$stage/icon.iconset" -o "$app/Resources/MewSynthVX.icns"
     plist "$app" editor MewSynthVX APPL
-    cp "$build/rynthvx" "$app/MacOS/MewSynthVX"
+    cp "$build/mewsynthvx" "$app/MacOS/MewSynthVX"
     cp -R "$build/std-resources" "$app/Resources/"
     cp LICENSE THIRD-PARTY-NOTICES.txt "$app/Resources/"
     codesign --force -s - "$app/Resources/std-resources/r1/libr1_llsm2.dylib"
     codesign --force --deep -s - "$stage/standalone/Applications/MewSynthVX.app"
 else
     plugins="$stage/vst3"
-    cargo build --profile "$profile" --locked -p rynthvx_phone_helper --target x86_64-pc-windows-gnu
-    helper="$PWD/target/x86_64-pc-windows-gnu/$profile/rynthvx-phone-helper.exe"
+    cargo build --profile "$profile" --locked -p mewsynthvx_phone_helper --target x86_64-pc-windows-gnu
+    helper="$PWD/target/x86_64-pc-windows-gnu/$profile/mewsynthvx-phone-helper.exe"
     bin=x86_64-linux
     ext=so
     mkdir -p "$stage/standalone"
     cp "$helper" "$stage/standalone/"
-    cp -R "$build/rynthvx" "$build/std-resources" assets/branding/app-icon.png LICENSE THIRD-PARTY-NOTICES.txt "$stage/standalone/"
+    cp -R "$build/mewsynthvx" "$build/std-resources" assets/branding/app-icon.png LICENSE THIRD-PARTY-NOTICES.txt "$stage/standalone/"
 fi
 for type in plugin ara; do
     name="MewSynthVX Plugin"
@@ -75,7 +80,7 @@ for type in plugin ara; do
     cp LICENSE THIRD-PARTY-NOTICES.txt "$bundle/Contents/Resources/"
     if [[ $os == Linux ]]; then cp "$helper" "$bundle/Contents/Resources/"; fi
     cp -R "$build/std-resources" "$bundle/Contents/Resources/"
-    lib="$build/librynthv_${type}_vst3.$ext"
+    lib="$build/libmewsynthvx_${type}_vst3.$ext"
     if [[ $os == Darwin ]]; then
         lipo "$lib" -verify_arch "$arch"
         cp "$lib" "$bundle/Contents/$bin/$name"

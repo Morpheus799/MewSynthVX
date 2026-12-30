@@ -1,6 +1,6 @@
 use super::Editor;
 use crate::model::{Group, GroupRef, Note, Parameter, QUARTER, TimeAxis, Track, TrackColor};
-use rynthvx::audio_analysis::ExtractedScore;
+use mewsynthvx::audio_analysis::ExtractedScore;
 use std::collections::BTreeSet;
 
 /// Builds a vocal [`Track`], its main/extracted [`Group`], and [`GroupRef`] from an [`ExtractedScore`].

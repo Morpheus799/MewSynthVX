@@ -8,7 +8,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
         t("Save Pipeline Snapshot..."), t("Full Pipeline Snapshot"), "RVP file association"]) {
         crate::ui::pipeline_diagnostics::show(app, ui);
         #[cfg(any(target_os = "linux", target_os = "macos"))]
-        if let Some(Err(error)) = rynthvx::platform::file_association::status() {
+        if let Some(Err(error)) = mewsynthvx::platform::file_association::status() {
             ui.colored_label(eframe::egui::Color32::LIGHT_RED,
                 crate::lformat!("RVP file association: {error}"));
         }

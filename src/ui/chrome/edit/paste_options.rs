@@ -26,7 +26,7 @@ pub(super) fn queue(
     target: crate::editor::NotePasteTarget,
     placement: Option<i64>,
 ) -> bool {
-    let Ok(content) = rynthvx::clipboard::read(text) else {
+    let Ok(content) = mewsynthvx::clipboard::read(text) else {
         return false;
     };
     let ask_position = placement.is_none()
@@ -120,7 +120,7 @@ pub(super) fn show(app: &mut App, ctx: &Context) -> bool {
             } else {
                 pending.playhead
             };
-            let result = rynthvx::clipboard::read(&pending.text)
+            let result = mewsynthvx::clipboard::read(&pending.text)
                 .and_then(|data| app.paste_content_into(data, at, pending.linked, pending.target));
             super::report_paste(app, result);
         }

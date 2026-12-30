@@ -25,6 +25,7 @@ struct ProductMeta {
 /// folder name, drive or device. The version/variant bits mark it as a
 /// name-derived identifier rather than an official product UUID.
 fn synthetic_uuid(kind: &str, parts: &[&str]) -> uuid::Uuid {
+    // This namespace is part of the persisted voice ID. Renaming it loses singer bindings.
     let mut input = String::from("rynthvx:");
     input.push_str(kind);
     for part in parts {

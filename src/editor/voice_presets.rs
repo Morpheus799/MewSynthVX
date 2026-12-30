@@ -1,6 +1,6 @@
 use super::Editor;
 use crate::model::EntityId;
-use rynthvx::style_presets::StylePreset;
+use mewsynthvx::style_presets::StylePreset;
 
 fn preset_field(key: &str) -> bool {
     use crate::synthesis::parameters::{CONSONANT_CONTROLS, TUNING_CONTROLS, VOICE_CONTROLS};

@@ -1,20 +1,20 @@
-use rynthvx::synthesis::settings::SynthesisSettings;
+use mewsynthvx::synthesis::settings::SynthesisSettings;
 use std::{ffi::OsString, path::PathBuf};
 
 use super::context::ContextImport;
 
 pub const HELP: &str = r#"MewSynthVX synthesis tools
 
-  rynthvx-synth render-score --input SCORE.json --wav OUTPUT.wav [OPTIONS]
-  rynthvx-synth inspect-voice [OPTIONS]
-  rynthvx-synth prepare-voice [OPTIONS]
-  rynthvx-synth import-context --context-file CONTEXT.json [OPTIONS]
-  rynthvx-synth import-context --identity U64 [OPTIONS]
-  rynthvx-synth import-context --process-id PID [OPTIONS] (Windows x64 only)
-  rynthvx-synth import-context --session-file PATH [OPTIONS] (Windows x64 only)
-  rynthvx-synth plan-project --project SVP [OPTIONS]
-  rynthvx-synth run-module --file INDEX --tree INDEX --node INDEX --input JSON [OPTIONS]
-  rynthvx-synth resolve-phone --file INDEX --tree INDEX --language NAME --phone TOKEN [OPTIONS]
+  mewsynthvx-synth render-score --input SCORE.json --wav OUTPUT.wav [OPTIONS]
+  mewsynthvx-synth inspect-voice [OPTIONS]
+  mewsynthvx-synth prepare-voice [OPTIONS]
+  mewsynthvx-synth import-context --context-file CONTEXT.json [OPTIONS]
+  mewsynthvx-synth import-context --identity U64 [OPTIONS]
+  mewsynthvx-synth import-context --process-id PID [OPTIONS] (Windows x64 only)
+  mewsynthvx-synth import-context --session-file PATH [OPTIONS] (Windows x64 only)
+  mewsynthvx-synth plan-project --project SVP [OPTIONS]
+  mewsynthvx-synth run-module --file INDEX --tree INDEX --node INDEX --input JSON [OPTIONS]
+  mewsynthvx-synth resolve-phone --file INDEX --tree INDEX --language NAME --phone TOKEN [OPTIONS]
 
 OPTIONS: --voice PATH --output REPORT.json
 Omitting --voice uses the voice selected in the saved MewSynthVX synthesis settings.
@@ -193,7 +193,7 @@ impl Args {
         let render = if command == Command::RenderScore {
             let profile = values.remove("--profile").map(PathBuf::from);
             if profile.is_some() && !cfg!(feature = "synth-profile") {
-                return Err("--profile requires cargo build --release --features synth-profile --bin rynthvx-synth".into());
+                return Err("--profile requires cargo build --release --features synth-profile --bin mewsynthvx-synth".into());
             }
             let duration_identity = values
                 .remove("--duration-identity")

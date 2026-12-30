@@ -25,7 +25,7 @@ pub fn register_installed_editor() {
         return;
     };
     #[cfg(target_os = "linux")]
-    let installed = Path::new(&home).join(".local/lib/mewsynthvx/rynthvx");
+    let installed = Path::new(&home).join(".local/lib/mewsynthvx/mewsynthvx");
     #[cfg(target_os = "macos")]
     let installed = Path::new(&home).join("Applications/MewSynthVX.app/Contents/MacOS/MewSynthVX");
     if installed.canonicalize().ok().as_ref() != Some(&exe) {

@@ -1,6 +1,6 @@
 use super::{App, FileAction};
 use eframe::egui::Context;
-use rynthvx::synthesis::{
+use mewsynthvx::synthesis::{
     duration_models,
     install::{self, apps::{self, Copied, Family, FoundApp}},
     settings::{DetectedPhonemeData, SynthesisSettings},

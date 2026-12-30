@@ -10,6 +10,7 @@ mod standard_native;
 mod script_native;
 
 fn main() {
+    let (number, name) = release_version();
     build_info();
     script_native::build();
     standard_native::build();
@@ -29,6 +30,9 @@ fn main() {
     let output = compiler
         .current_dir(root)
         .arg("/nologo")
+        .arg(format!("/DMEW_FILE_VERSION={},0", number.replace('.', ",")))
+        .arg(format!(r#"/DMEW_VERSION_NUMBER="{number}""#))
+        .arg(format!(r#"/DMEW_VERSION_NAME="{name}""#))
         .arg("/fo")
         .arg(&resource)
         .arg("assets/branding/app-icon.rc")
@@ -41,7 +45,23 @@ fn main() {
         String::from_utf8_lossy(&output.stderr),
     );
 
-    println!("cargo::rustc-link-arg-bin=rynthvx={}", resource.display());
+    println!("cargo::rustc-link-arg-bin=mewsynthvx={}", resource.display());
+}
+
+fn release_version() -> (String, String) {
+    println!("cargo::rerun-if-changed=Cargo.toml");
+    let manifest = std::fs::read_to_string("Cargo.toml").expect("read Cargo.toml")
+        .parse::<toml_edit::DocumentMut>().expect("parse Cargo.toml");
+    let number = env::var("CARGO_PKG_VERSION").unwrap();
+    let name = manifest["workspace"]["metadata"]["mewsynthvx"]["version-name"]
+        .as_str().expect("missing public version name");
+    let version = semver::Version::parse(name).expect("invalid public version name");
+    assert_eq!(number, format!("{}.{}.{}", version.major, version.minor, version.patch),
+        "public version name must start with the numeric workspace version");
+    assert!([version.major, version.minor, version.patch].iter().all(|&v| v <= 65535),
+        "Windows version fields must fit in 16 bits");
+    println!("cargo::rustc-env=MEWSYNTHVX_VERSION_NAME={name}");
+    (number, name.to_owned())
 }
 
 /// Records the build time and commit for the About dialog. Reruns when the checked-out commit
@@ -60,8 +80,8 @@ fn build_info() {
         .duration_since(UNIX_EPOCH)
         .expect("system clock is before 1970")
         .as_secs();
-    println!("cargo::rustc-env=RYNTHVX_COMMIT={commit}");
-    println!("cargo::rustc-env=RYNTHVX_BUILD_TIME={}", utc_timestamp(built));
+    println!("cargo::rustc-env=MEWSYNTHVX_COMMIT={commit}");
+    println!("cargo::rustc-env=MEWSYNTHVX_BUILD_TIME={}", utc_timestamp(built));
     if let Some(git_dir) = git(&["rev-parse", "--git-dir"]) {
         let git_dir = PathBuf::from(git_dir);
         println!("cargo::rerun-if-changed={}", git_dir.join("HEAD").display());

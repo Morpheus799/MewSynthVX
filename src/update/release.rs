@@ -50,7 +50,7 @@ struct Asset {
 }
 pub struct Update {
     pub asset: &'static str,
-    pub version: Version,
+    pub version_name: String,
     pub notes: String,
     size: u64,
     digest: String,
@@ -88,7 +88,7 @@ fn fetch(url: &str, path: &Path, limit: u64, timeout: u32) -> Result<bool, Strin
             "--max-filesize",
             &limit.to_string(),
             "--user-agent",
-            concat!("MewSynthVX/", env!("CARGO_PKG_VERSION")),
+            concat!("MewSynthVX/", env!("MEWSYNTHVX_VERSION_NAME")),
             "--write-out",
             "%{http_code}",
             "--output",
@@ -120,22 +120,12 @@ pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
     }
     let release: Release = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    let version = Version::parse(
-        release
-            .tag_name
-            .strip_prefix('v')
-            .ok_or("Invalid release tag")?,
-    )
-    .map_err(|e| e.to_string())?;
-    let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
-    if release.draft
-        || release.prerelease
-        // "-mew" identifies this fork's stable builds. GitHub marks previews separately.
-        || (!version.pre.is_empty() && version.pre.as_str() != "mew")
-        || version < current
-    {
+    if release.draft || release.prerelease {
         return Ok(None);
     }
+    let Some(version_name) = release_name(&release.tag_name, crate::VERSION_NUMBER)? else {
+        return Ok(None);
+    };
     let name = package(plugin);
     let asset = release
         .assets
@@ -152,13 +142,30 @@ pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
     }
     Ok(Some(Update {
         asset: name,
-        version,
+        version_name: version_name.to_owned(),
         notes: release.body.unwrap_or_default(),
         size: asset.size,
         digest,
     }))
 }
+// GitHub's stable release flag determines eligibility. The complete tag name
+// identifies the release. Only the numeric core is used to prevent downgrades.
+fn release_name<'a>(tag: &'a str, current: &str) -> Result<Option<&'a str>, String> {
+    let name = tag.strip_prefix('v').ok_or("Invalid release tag")?;
+    let remote = Version::parse(name).map_err(|e| e.to_string())?;
+    let current = Version::parse(current).map_err(|e| e.to_string())?;
+    let number = Version::new(remote.major, remote.minor, remote.patch);
+    Ok((number >= current).then_some(name))
+}
+
 impl Update {
+    pub fn is_current(&self) -> bool {
+        self.version_name == crate::VERSION_NAME
+    }
+    pub fn asset_url(&self) -> String {
+        format!("{REPO}/download/v{}/{}", self.version_name, self.asset)
+    }
+
     pub fn download(self) -> Result<TempDir, String> {
         if self.asset != FILE {
             return Err("Portable packages must be extracted manually".into());
@@ -169,7 +176,7 @@ impl Update {
             .map_err(|e| e.to_string())?;
         let path = dir.path().join(FILE);
         fetch(
-            &format!("{REPO}/download/v{}/{FILE}", self.version),
+            &self.asset_url(),
             &path,
             self.size,
             1800,

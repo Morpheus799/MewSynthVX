@@ -1,11 +1,11 @@
 [package]
-name = "rynthvx"
-version = "1.5.0-mew"
+name = "mewsynthvx"
+version.workspace = true
 repository = "https://github.com/Morpheus799/MewSynthVX"
 edition = "2024"
 rust-version = "1.99"
 publish = false
-default-run = "rynthvx"
+default-run = "mewsynthvx"
 
 [features]
 # Opt-in CPU timing spans; absent from normal editor builds.
@@ -13,7 +13,7 @@ synth-profile = []
 acoustic-diagnostic = []
 
 [[bin]]
-name = "rynthvx-synth"
+name = "mewsynthvx-synth"
 path = "src/synthesis_cli.rs"
 
 [dependencies]
@@ -74,6 +74,8 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["vulkan", "g
 rfd = { version = "=0.17.2", default-features = false, features = ["xdg-portal", "wayland"] }
 
 [build-dependencies]
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
+semver = "1"
 find-msvc-tools = "=0.1.15"
 
 [profile.release]
@@ -86,12 +88,20 @@ inherits = "release"
 lto = "off"
 codegen-units = 16
 
+[workspace.package]
+# Semantic version required by Cargo, plug-in hosts and OS package managers.
+version = "1.5.0"
+
+[workspace.metadata.mewsynthvx]
+# Public version name. The GitHub tag is v<version-name>.
+version-name = "1.5.0-mew"
+
 [workspace]
 members = [
     ".",
     "crates/ara2_sys",
-    "crates/rynthvx_phone_helper",
-    "crates/rynthv_vst3_common",
-    "crates/rynthv_plugin_vst3",
-    "crates/rynthv_ara_vst3",
+    "crates/mewsynthvx_phone_helper",
+    "crates/mewsynthvx_vst3_common",
+    "crates/mewsynthvx_plugin_vst3",
+    "crates/mewsynthvx_ara_vst3",
 ]

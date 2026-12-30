@@ -10,8 +10,11 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path $PSScriptRoot -Parent
-$manifest = Get-Content -LiteralPath (Join-Path $repoRoot "Cargo.toml")
-$version = ($manifest | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
+$manifest = Join-Path $repoRoot 'Cargo.toml'
+$workspace = cargo metadata --format-version 1 --no-deps --locked --manifest-path $manifest | ConvertFrom-Json
+if ($LASTEXITCODE) { throw "Cannot read Cargo metadata" }
+$version = ($workspace.packages | Where-Object Name -eq 'mewsynthvx').version
+if (!$version) { throw "Missing MewSynthVX version" }
 $binDir = Join-Path $repoRoot "target\$Profile"
 $outRoot = Join-Path $repoRoot "target\vst3"
 
@@ -24,7 +27,7 @@ function Write-Bundle {
     )
 
     $srcDll = Join-Path $binDir $DllName
-    if (-not (Test-Path $srcDll)) {
+    if (-not (Test-Path -LiteralPath $srcDll)) {
         throw "Built binary not found: $srcDll. Build the VST3 crates for the $Profile profile first."
     }
 
@@ -40,13 +43,13 @@ function Write-Bundle {
         Copy-Item -LiteralPath (Join-Path $repoRoot $notice) -Destination $resDir -Force
     }
     $targetVst3 = Join-Path $archDir $BundleName
-    Copy-Item -Path $srcDll -Destination $targetVst3 -Force
+    Copy-Item -LiteralPath $srcDll -Destination $targetVst3 -Force
 
     $desktopIni = @"
 [.ShellClassInfo]
 IconResource=$BundleName,0
 "@
-    Set-Content -Path (Join-Path $bundleRoot "desktop.ini") -Value $desktopIni -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $bundleRoot "desktop.ini") -Value $desktopIni -Encoding ASCII
 
     $moduleInfo = @"
 {
@@ -65,7 +68,7 @@ IconResource=$BundleName,0
   "Classes": $FactoryClassesJson
 }
 "@
-    Set-Content -Path (Join-Path $resDir "moduleinfo.json") -Value $moduleInfo -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $resDir "moduleinfo.json") -Value $moduleInfo -Encoding UTF8
     Write-Host "Packaged $targetVst3"
 }
 
@@ -137,5 +140,5 @@ $araClasses = @"
   ]
 "@
 
-Write-Bundle -DllName "rynthv_plugin_vst3.dll" -BundleName "MewSynthVX Plugin.vst3" -ModuleName "MewSynthVX Plugin" -FactoryClassesJson $pluginClasses
-Write-Bundle -DllName "rynthv_ara_vst3.dll" -BundleName "MewSynthVX ARA.vst3" -ModuleName "MewSynthVX ARA" -FactoryClassesJson $araClasses
+Write-Bundle -DllName "mewsynthvx_plugin_vst3.dll" -BundleName "MewSynthVX Plugin.vst3" -ModuleName "MewSynthVX Plugin" -FactoryClassesJson $pluginClasses
+Write-Bundle -DllName "mewsynthvx_ara_vst3.dll" -BundleName "MewSynthVX ARA.vst3" -ModuleName "MewSynthVX ARA" -FactoryClassesJson $araClasses

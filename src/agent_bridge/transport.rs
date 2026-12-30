@@ -25,7 +25,7 @@ pub(super) struct Host {
 }
 impl Host {
     pub fn start(ctx: Context) -> io::Result<Self> {
-        let config = rynthvx::platform::settings_directory().map_err(io::Error::other)?;
+        let config = mewsynthvx::platform::settings_directory().map_err(io::Error::other)?;
         if !config.is_absolute() {
             return Err(io::Error::other("Local config directory required"));
         }

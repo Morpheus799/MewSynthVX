@@ -30,6 +30,16 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def release_version(text):
+    workspace = tomllib.loads(text)["workspace"]
+    number = workspace["package"]["version"]
+    name = workspace["metadata"]["mewsynthvx"]["version-name"]
+    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", number), "Expected a numeric workspace version")
+    require(re.fullmatch(re.escape(number) + r"(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?", name),
+            "Release name must use the workspace version")
+    return number, name
+
+
 def source():
     run_id = os.environ.get("SOURCE_RUN")
     if not run_id:
@@ -52,16 +62,19 @@ def source():
         "gh", "api", f"repos/{repo}/contents/Cargo.toml?ref={sha}",
         "-H", "Accept: application/vnd.github.raw+json",
     ], text=True)
-    return sha, "v" + tomllib.loads(manifest)["package"]["version"]
+    version = release_version(manifest)
+    require(version == release_version(Path("Cargo.toml").read_text(encoding="utf-8")),
+            "Build and checkout must have the same Cargo version and release name")
+    return sha, "v" + version[1]
 
 
 def main():
     sha, tag = source()
-    require(re.fullmatch(r"v\d+\.\d+\.\d+(?:-mew)?", tag), "Expected vMAJOR.MINOR.PATCH[-mew]")
-    version = tag[1:]
-    for manifest in [Path("Cargo.toml"), *Path("crates").glob("rynthv*/Cargo.toml")]:
-        package = tomllib.loads(manifest.read_text())["package"]
-        require(package["version"] == version, f"{manifest} does not match {tag}")
+    _, version_name = release_version(Path("Cargo.toml").read_text(encoding="utf-8"))
+    require(tag == "v" + version_name, f"Expected tag v{version_name}, got {tag}")
+    for manifest in [Path("Cargo.toml"), *Path("crates").glob("mewsynthvx*/Cargo.toml")]:
+        package = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"]
+        require(package["version"] == {"workspace": True}, f"{manifest} must inherit the workspace version")
     paths = [Path("dist", platform, name) for platform, name in files.items()]
     portable = Path("dist", "windows-2025", "MewSynthVX-windows-x86_64-portable.zip")
     with zipfile.ZipFile(portable) as archive:
@@ -83,7 +96,7 @@ def main():
             stream.seek(0)
             digests[path.name] = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
 
-    title = f"MewSynthVX {version}"
+    title = f"MewSynthVX {version_name}"
     releases = api("releases?per_page=100")
     draft = next((r for r in releases if r["tag_name"] == tag), None)
     if draft:
@@ -112,7 +125,7 @@ def main():
     assets = api(endpoint)["assets"]
     require({a["name"]: a["digest"] for a in assets if a["state"] == "uploaded"} == digests,
             "Release package set or SHA-256 mismatch")
-    release = api(endpoint, "PATCH", tag_name=tag, draft=False, prerelease=False, make_latest="true")
+    release = api(endpoint, "PATCH", tag_name=tag, name=title, draft=False, prerelease=False, make_latest="true")
     print(release["html_url"])
 
 

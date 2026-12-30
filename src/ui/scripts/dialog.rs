@@ -1,6 +1,6 @@
 use super::widgets::Widget;
 use eframe::egui::*;
-use rynthvx::scripting::worker::Request;
+use mewsynthvx::scripting::worker::Request;
 use serde::Deserialize;
 use serde_json::{Value,json};
 use std::sync::mpsc::Sender;

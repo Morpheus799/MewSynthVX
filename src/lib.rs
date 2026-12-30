@@ -1,5 +1,9 @@
 #[allow(unused_extern_crates)]
-extern crate self as rynthvx;
+extern crate self as mewsynthvx;
+
+/// Cargo package version and human-facing GitHub release identifier.
+pub const VERSION_NUMBER: &str = env!("CARGO_PKG_VERSION");
+pub const VERSION_NAME: &str = env!("MEWSYNTHVX_VERSION_NAME");
 
 pub mod agent_bridge;
 pub mod app;

@@ -168,8 +168,8 @@ impl Preferences {
         self.recent_projects.truncate(RECENT_LIMIT);
     }
     pub fn load(path: &Path) -> Result<Self, String> {
-        let mut value: Self = rynthvx::settings_store::load_with_repair(
-            path, rynthvx::settings_store::recover_fields::<Self>,
+        let mut value: Self = mewsynthvx::settings_store::load_with_repair(
+            path, mewsynthvx::settings_store::recover_fields::<Self>,
         )
             .map_err(|_| crate::lformat!(
                 "Your interface settings could not be opened. Temporary defaults are in use. Your saved file has been kept and will not be overwritten.\n\nSettings file: {}",
