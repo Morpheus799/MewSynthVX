@@ -10,9 +10,9 @@ pub fn request(method:&str,args:&[Value])->Option<Result<Value,String>> {
             "create"=>match arg(0)?.as_str().unwrap_or("") {
                 "Note"=>{let mut note=Note::new(0,0,60);note.lyrics.clear();note.attributes.extend([
                     ("languageOverride".into(),json!("")),("phoneset".into(),json!("")),("phonemes".into(),json!([]))]);
-                    let mut data=json!(note);data["__rynthvId"]=json!(note.id.to_string());Ok(data)},
+                    let mut data=json!(note);data["__mewSynthVXId"]=json!(note.id.to_string());Ok(data)},
                 "NoteGroup"=>Ok(json!(Group::new(""))),
-                "NoteGroupReference"=>{let mut reference=GroupRef::new(&Group::new(""),-1);reference.group_id.clear();let mut data=json!(reference);data["__rynthvId"]=json!(reference.id.to_string());Ok(data)},
+                "NoteGroupReference"=>{let mut reference=GroupRef::new(&Group::new(""),-1);reference.group_id.clear();let mut data=json!(reference);data["__mewSynthVXId"]=json!(reference.id.to_string());Ok(data)},
                 "Track"=>{let mut value=super::snapshot::encode(&Project::default())?["tracks"][0].clone();value["name"]=json!("");value["mainGroup"]["name"]=json!("");value["dispOrder"]=json!(-1);value["dispColor"]=json!("00000000");Ok(value)},
                 "TrackMixer"=>Ok(json!({"gainDecibel":0.,"pan":0.,"mute":false,"solo":false})),
                 "TimeAxis"=>Ok(json!(TimeAxis::default())),

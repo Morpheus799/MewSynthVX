@@ -26,7 +26,7 @@ function __cloneData(data){
   const copy=__copy(data);
   function renew(v){
     if(!v||typeof v!=='object')return;
-    if(v.__rynthvId)v.__rynthvId=__rpc('identity');if(v.uuid)v.uuid=__rpc('uuid');
+    if(v.__mewSynthVXId)v.__mewSynthVXId=__rpc('identity');if(v.uuid)v.uuid=__rpc('uuid');
     if(v.type==='point'||v.type==='curve')v.id=__rpc('identity');
     for(const key of ['notes','pitchControls','groups'])for(const child of v[key]||[])renew(child);
     if(v.mainGroup){renew(v.mainGroup);renew(v.mainRef);v.mainRef.groupID=v.mainGroup.uuid;}

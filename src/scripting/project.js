@@ -43,8 +43,8 @@ class TimeAxis extends Nested{
   getIndexInParent(){this.data;return 0;}
 }
 var __project=new Project(__context.project,null);if(__context.project)__project.hostOwned=true;
-function __track(){const tracks=__context.project?.tracks||[];const i=tracks.findIndex(t=>t.__rynthvId===__context.track);return tracks.length?__project.getTrack(Math.max(i,0)):undefined;}
-function __reference(){const t=__track();if(!t)return undefined;const i=t.children().findIndex(r=>r.__rynthvId===__context.reference);return t.getGroupReference(Math.max(i,0));}
+function __track(){const tracks=__context.project?.tracks||[];const i=tracks.findIndex(t=>t.__mewSynthVXId===__context.track);return tracks.length?__project.getTrack(Math.max(i,0)):undefined;}
+function __reference(){const t=__track();if(!t)return undefined;const i=t.children().findIndex(r=>r.__mewSynthVXId===__context.reference);return t.getGroupReference(Math.max(i,0));}
 function __selectionState(){return {notes:__context.selected||[],groups:__context.groups||[],pitchControls:__context.pitchControls||[],points:__context.points||{}};}
 var __dirtyProject=false,__dirtySelection=false;
 var __projectCommit=JSON.stringify(__context.project),__selectionCommit=JSON.stringify(__selectionState());
@@ -63,7 +63,7 @@ function __commit(){
 }
 function __reconcile(target,source){
   if(Array.isArray(target)&&Array.isArray(source)){
-    const key=v=>v&&typeof v==='object'?(v.__rynthvId||v.uuid||(v.type&&v.id)):undefined;
+    const key=v=>v&&typeof v==='object'?(v.__mewSynthVXId||v.uuid||(v.type&&v.id)):undefined;
     const old=new Map(target.filter(v=>key(v)).map(v=>[key(v),v]));
     const result=source.map((v,i)=>{const prev=key(v)?old.get(key(v)):target[i];return prev&&v&&typeof prev==='object'&&typeof v==='object'?__reconcile(prev,v):v;});
     for(const v of target)if(key(v)&&!result.includes(v))__destroy(v);target.splice(0,target.length,...result);return target;

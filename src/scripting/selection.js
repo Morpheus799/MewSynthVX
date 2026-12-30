@@ -6,18 +6,18 @@ class Selection extends Nested{
   hasUnfinishedEdits(){return !!__context.editing;}
   getSelectedGroups(){
     return (__context.groups||[]).filter(pair=>this.view==='arrangement'||pair[0]===__context.track).map(([track,id])=>{
-      const t=__context.project.tracks.find(t=>t.__rynthvId===track);if(!t)return undefined;
-      const wrapper=__wrap(Track,t,__project),r=wrapper.children().find(r=>r.__rynthvId===id);return __wrap(Reference,r,wrapper);
+      const t=__context.project.tracks.find(t=>t.__mewSynthVXId===track);if(!t)return undefined;
+      const wrapper=__wrap(Track,t,__project),r=wrapper.children().find(r=>r.__mewSynthVXId===id);return __wrap(Reference,r,wrapper);
     }).filter(Boolean);
   }
   hasSelectedGroups(){return this.getSelectedGroups().length>0;}
-  selectGroup(reference){if(!(reference instanceof Reference)||!(reference.parent instanceof Track))throw new TypeError('A project group reference is required');if(this.view!=='arrangement'&&reference.parent.data.__rynthvId!==__context.track)throw new Error('Group is not in the current track');const p=[reference.parent.data.__rynthvId,reference.data.__rynthvId];const a=__context.groups??=[];if(!a.some(x=>x[0]===p[0]&&x[1]===p[1]))a.push(p);}
-  unselectGroup(r){const a=__context.groups||[];__context.groups=a.filter(x=>x[1]!==r.data.__rynthvId);return a.length!==__context.groups.length;}
+  selectGroup(reference){if(!(reference instanceof Reference)||!(reference.parent instanceof Track))throw new TypeError('A project group reference is required');if(this.view!=='arrangement'&&reference.parent.data.__mewSynthVXId!==__context.track)throw new Error('Group is not in the current track');const p=[reference.parent.data.__mewSynthVXId,reference.data.__mewSynthVXId];const a=__context.groups??=[];if(!a.some(x=>x[0]===p[0]&&x[1]===p[1]))a.push(p);}
+  unselectGroup(r){const a=__context.groups||[];__context.groups=a.filter(x=>x[1]!==r.data.__mewSynthVXId);return a.length!==__context.groups.length;}
   clearGroups(){const a=__context.groups||[];__context.groups=this.view==='arrangement'?[]:a.filter(x=>x[0]!==__context.track);return a.length!==__context.groups.length;}
-  getSelectedNotes(){if(this.view==='arrangement')return [];const g=__reference()?.getTarget();return g?(__context.selected||[]).map(id=>g.data.notes.find(n=>n.__rynthvId===id)).filter(Boolean).map(n=>__wrap(Note,n,g)):[];}
+  getSelectedNotes(){if(this.view==='arrangement')return [];const g=__reference()?.getTarget();return g?(__context.selected||[]).map(id=>g.data.notes.find(n=>n.__mewSynthVXId===id)).filter(Boolean).map(n=>__wrap(Note,n,g)):[];}
   hasSelectedNotes(){return this.getSelectedNotes().length>0;}
-  selectNote(n){if(!(n instanceof Note)||n.parent?.data!==__reference()?.getTarget()?.data)throw new Error('Note is not in the current note group');const a=__context.selected??=[];if(!a.includes(n.data.__rynthvId))a.push(n.data.__rynthvId);}
-  unselectNote(n){const a=__context.selected||[];__context.selected=a.filter(id=>id!==n.data.__rynthvId);return a.length!==__context.selected.length;}
+  selectNote(n){if(!(n instanceof Note)||n.parent?.data!==__reference()?.getTarget()?.data)throw new Error('Note is not in the current note group');const a=__context.selected??=[];if(!a.includes(n.data.__mewSynthVXId))a.push(n.data.__mewSynthVXId);}
+  unselectNote(n){const a=__context.selected||[];__context.selected=a.filter(id=>id!==n.data.__mewSynthVXId);return a.length!==__context.selected.length;}
   clearNotes(){const changed=this.hasSelectedNotes();__context.selected=[];return changed;}
   getSelectedPitchControls(){const g=__reference()?.getTarget();return g?g.pitchChildren().filter(c=>(__context.pitchControls||[]).includes(c.id)).map(c=>__wrap(c.type==='point'?PitchControlPoint:PitchControlCurve,c,g)):[];}
   hasSelectedPitchControls(){return this.getSelectedPitchControls().length>0;}

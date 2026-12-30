@@ -37,7 +37,7 @@ fn merge(base:&Value,next:&Value,current:&Value,field:&str)->Result<Value,String
 }
 fn identity(value:&Value,field:&str)->Result<String,String>{
     let key=match field{"tempo"=>"position","meter"=>"index","takes"=>"id",_=>{
-        if value.get("__rynthvId").is_some(){"__rynthvId"}
+        if value.get("__mewSynthVXId").is_some(){"__mewSynthVXId"}
         else if value.get("uuid").is_some(){"uuid"}else{"id"}
     }};
     value.get(key).filter(|v|v.is_string()||v.is_number()).map(Value::to_string)

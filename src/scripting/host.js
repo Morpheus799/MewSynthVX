@@ -18,13 +18,13 @@ function __dialogAsync(form,callback){
 }
 function __computed(kind,group,args){
   if(!(group instanceof Reference)||!group.parent)throw new TypeError('A group reference in the current project is required');
-  __commit();return __rpc('computed',[kind,group.parent.data.__rynthvId,group.data.__rynthvId,args||[]]);
+  __commit();return __rpc('computed',[kind,group.parent.data.__mewSynthVXId,group.data.__mewSynthVXId,args||[]]);
 }
 var SV={
   QUARTER:705600000,
   getProject(){return __project;},getMainEditor(){return __mainEditor;},getArrangement(){return __arrangement;},
   getPlayback(){return __playback;},
-  getHostInfo(){return {osType:__context.os,osName:__context.osName||__context.os,hostName:'RynthV',hostVersion:'2.3.1',hostVersionNumber:0x020301,languageCode:__context.language};},
+  getHostInfo(){return {osType:__context.os,osName:__context.osName||__context.os,hostName:'MewSynthVX',hostVersion:'2.3.1',hostVersionNumber:0x020301,languageCode:__context.language};},
   getLanguageCode(){return __context.language;},
   T(text){
     if(typeof getTranslations==='function'){const translations=getTranslations(__context.language);if(Array.isArray(translations)){const item=translations.find(p=>p[0]===text);if(item)return item[1];}}
