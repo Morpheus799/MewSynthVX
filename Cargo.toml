@@ -95,11 +95,11 @@ codegen-units = 16
 
 [workspace.package]
 # Semantic version required by Cargo, plug-in hosts and OS package managers.
-version = "1.5.0"
+version = "1.6.0"
 
 [workspace.metadata.mewsynthvx]
 # Public version name. The GitHub tag is v<version-name>.
-version-name = "1.5.0-mew"
+version-name = "1.6.0-mew"
 
 [workspace]
 members = [
