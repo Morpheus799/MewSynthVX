@@ -43,7 +43,13 @@ The standalone editor opens projects in one window per settings directory. Selec
 - Each tab preserves its undo history, selection, view, playhead and recovery snapshot. Switching pauses the previous tab. A dot marks unsaved edits. Quitting prompts for each dirty project.
 - Only the foreground project owns audio output and MIDI. One recently accessed background project retains synthesis state until idle. Background requests reactivate synthesis on demand and can reuse compatible loaded voice resources.
 
+After a normal exit, the standalone editor restores the window position, size and maximized state, the order of saved project tabs, the active tab and each editing view. Playback stays paused at the previous position. Files specified at launch take focus. Missing files are skipped. The profile's `desktop-session.json` stores only paths and interface state. Save untitled projects before quitting. Discarded changes stay discarded.
+
 ## Connect an external agent
+
+The minimized standalone editor continues to process queries, previews, automatic edits and authorized audio requests. Edits requiring approval return `APPROVAL_REQUIRES_WINDOW`. Restore the window and recheck the project before requesting approval. Reopened projects get fresh IDs.
+
+The CLI and MCP log bridge request times, duration, request ID, action and result code in `agent-bridge/requests.jsonl` under your profile. The log resets at 2 MiB and excludes arguments, scripts, project paths and credentials. During a request, `BRIDGE_TIMEOUT` indicates a response timeout, `SESSION_CHANGED` a new session and `BRIDGE_CLOSED` a closed bridge.
 
 1. Go to **Settings → Experimental → Automation** and turn on **Enable Local Agent Bridge**. The bridge is off by default. Only one window per settings directory can host it.
 2. Choose **Read only** for queries, **Ask for approval** (default) to review each edit, or **Automatic** for direct undoable edits by connected local clients. Switching permissions starts a new session and cancels pending approvals.
