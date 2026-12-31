@@ -220,6 +220,15 @@ impl Bridge {
     pub fn awaiting_approval(&self) -> bool {
         self.pending.is_some()
     }
+    pub(crate) fn reject_hidden_approval(&mut self) {
+        if let Some(pending) = self.pending.take() {
+            self.indicator = None;
+            pending.call.reject(Failure(
+                "APPROVAL_REQUIRES_WINDOW",
+                "Restore the editor window to review this edit. No changes were applied.",
+            ));
+        }
+    }
 
     pub(crate) fn activity(&self, e: &Editor) -> Option<Activity> {
         self.indicator.as_ref()?.show(e)

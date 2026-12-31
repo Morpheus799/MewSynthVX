@@ -717,7 +717,12 @@ impl App {
 }
 impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        if !self.host.is_plugin() && !ctx.input(|i| i.viewport().visible() == Some(false)) {
+        if self.host.is_plugin() {
+            return;
+        }
+        if ctx.input(|i| i.viewport().visible() == Some(false)) {
+            self.tick_hidden(ctx);
+        } else if !self.desktop.close_on_restore {
             self.desktop.window.observe(ctx);
         }
     }
@@ -733,6 +738,32 @@ impl eframe::App for App {
 }
 
 impl App {
+    // eframe skips ui() entirely when minimized. Keep the same editor-thread
+    // ownership and permission checks without running any widgets or shortcuts.
+    fn tick_hidden(&mut self, ctx: &Context) {
+        if self.allow_close {
+            return;
+        }
+        if ctx.input(|i| i.viewport().close_requested()) {
+            // The next raw input replaces viewport events. Latch this request
+            // so it reaches the regular save/discard dialogs once visible.
+            self.desktop.close_on_restore = true;
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(ViewportCommand::Focus);
+            ctx.request_repaint();
+            return;
+        }
+        self.poll_background_tabs(ctx);
+        self.poll_agent_bridge(ctx);
+        self.bridge.reject_hidden_approval();
+        self.synthesis.poll();
+        let looped = self.advance_transport(false);
+        let position = self.editor.transport.position;
+        self.sync_engine(false, looped, position);
+        self.poll_recovery();
+    }
+
     pub fn on_exit_cleanup(&mut self) {
         self.stop_midi_recording(false);
         ui::piano::cancel_audition(self);
@@ -813,22 +844,13 @@ impl App {
                 self.error = Some("PROJECT_UNSUPPORTED_FORMAT".into());
             }
         }
-        if !self.host.is_plugin() && ctx.input(|i| i.viewport().close_requested()) && !self.allow_close {
+        if !self.host.is_plugin() && !self.allow_close &&
+            (std::mem::take(&mut self.desktop.close_on_restore) || ctx.input(|i| i.viewport().close_requested())) {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.request_file(FileAction::Close, &ctx);
         }
         let host_playing = self.host.is_host_playing();
-        let looped = if host_playing {
-            false
-        } else {
-            let audio_seconds = self.synthesis.playback_clock(self.editor.transport.playing);
-            self.editor.transport.update(
-                &self.editor.project.time,
-                if self.recording.active() { i64::MAX } else { self.editor.project.end().max(32 * QUARTER) },
-                audio_seconds,
-            )
-        };
-        self.poll_midi_recording();
+        let looped = self.advance_transport(host_playing);
         let transport_position = self.editor.transport.position;
         let was_recording = self.recording.active();
         ui::scripts::poll(self,&ctx);
@@ -920,6 +942,30 @@ impl App {
         {
             self.stop_midi_recording(true);
         }
+        self.sync_engine(host_playing, looped, transport_position);
+        self.sync_plugin_project_state();
+        if self.last_persist.elapsed() > Duration::from_secs(3) {
+            self.persist_layout();
+        }
+        self.poll_recovery();
+    }
+
+    fn advance_transport(&mut self, host_playing: bool) -> bool {
+        let looped = if host_playing {
+            false
+        } else {
+            let audio_seconds = self.synthesis.playback_clock(self.editor.transport.playing);
+            self.editor.transport.update(
+                &self.editor.project.time,
+                if self.recording.active() { i64::MAX } else { self.editor.project.end().max(32 * QUARTER) },
+                audio_seconds,
+            )
+        };
+        self.poll_midi_recording();
+        looped
+    }
+
+    fn sync_engine(&mut self, host_playing: bool, looped: bool, transport_position: i64) {
         self.synthesis.sync_mixer(&self.editor.project);
         if let Some(revision) = self.editor.sync_revision(
             self.preferences.live_preview_max_notes,
@@ -961,10 +1007,5 @@ impl App {
                 .max(0.0),
             seek,
         );
-        self.sync_plugin_project_state();
-        if self.last_persist.elapsed() > Duration::from_secs(3) {
-            self.persist_layout();
-        }
-        self.poll_recovery();
     }
 }
