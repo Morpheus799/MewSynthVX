@@ -130,8 +130,8 @@ For local development, run `cargo run --locked --profile fast`. This keeps the r
 
 The [root Cargo.toml](Cargo.toml) defines the version number and public release name.
 
-- **Version number** `workspace.package.version` is the three-part Cargo version, for example `1.6.0`. The editor, plug-ins and installers share this version.
-- **Version name** `workspace.metadata.mewsynthvx.version-name` starts with the package version, for example `1.6.0-mew`. It appears in About, the CLI, MCP and GitHub Releases.
+- **Version number** `workspace.package.version` is the three-part Cargo version, for example `1.6.1`. The editor, plug-ins and installers share this version.
+- **Version name** `workspace.metadata.mewsynthvx.version-name` starts with the package version, for example `1.6.1-mew`. It appears in About, the CLI, MCP and GitHub Releases.
 
 The updater identifies releases by the complete `v<version-name>` tag and skips lower package versions. Update the root `Cargo.lock` when changing the version number. Release notes can go in `installers/notes/<tag>.md`.
 
