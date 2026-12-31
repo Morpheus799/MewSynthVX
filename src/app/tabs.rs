@@ -18,20 +18,20 @@ pub(super) struct Document {
     pub editor: Editor,
     pub recovery: RecoveryState,
     pub runtime: Option<Box<Runtime>>,
-    view: ViewState,
+    pub(super) view: ViewState,
     pub path: Option<PathBuf>,
     pub migration_source: Option<PathBuf>,
     language_detection: language_detection::State,
-    piano_tool: ui::piano::Tool,
+    pub(super) piano_tool: ui::piano::Tool,
     piano_anchor: ui::piano::AnchorSelection,
     parameters: ui::lanes::ParameterSelection,
     dynamics: ui::instruments::dynamics::Selection,
     phoneme_focus: Option<(EntityId, Option<EntityId>)>,
-    show_pitch: bool,
-    show_waveform: bool,
-    show_retakes: bool,
-    show_time_tracks: bool,
-    piano_collapsed: bool,
+    pub(super) show_pitch: bool,
+    pub(super) show_waveform: bool,
+    pub(super) show_retakes: bool,
+    pub(super) show_time_tracks: bool,
+    pub(super) piano_collapsed: bool,
     status: String,
 }
 impl Document {
@@ -117,7 +117,7 @@ pub(super) fn name(e: &Editor, path: Option<&Path>, tabs: &Tabs) -> String {
             )
         })
 }
-fn same_path(a: &Path, b: &Path) -> bool {
+pub(super) fn same_path(a: &Path, b: &Path) -> bool {
     let a = a.canonicalize().unwrap_or_else(|_| a.to_owned());
     let b = b.canonicalize().unwrap_or_else(|_| b.to_owned());
     a == b
@@ -362,6 +362,7 @@ impl App {
         self.tabs.parked.values().any(|d| d.editor.dirty())
     }
     pub(super) fn cancel_quit(&mut self) {
+        self.desktop.quitting_from = None;
         self.tabs.quit_checked.clear()
     }
     pub(super) fn continue_quit(&mut self, ctx: &Context) {
@@ -380,6 +381,7 @@ impl App {
             }
             return;
         }
+        self.save_session();
         self.allow_close = true;
         self.persist_layout();
         ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -408,7 +410,7 @@ impl App {
             .unwrap()
             .poll_background(&self.synthesis, &doc.editor, requested);
     }
-    pub(super) fn poll_tabs(&mut self, ctx: &Context) {
+    pub(super) fn poll_background_tabs(&mut self, ctx: &Context) {
         if self.host.is_plugin() {
             return;
         }
@@ -426,7 +428,16 @@ impl App {
                 ctx.send_viewport_cmd(ViewportCommand::Focus);
             }
         }
-        if !self.tabs.incoming.is_empty() && !self.agent_busy(ctx) && !self.tabs_busy() {
+    }
+    pub(super) fn poll_tabs(&mut self, ctx: &Context) {
+        if self.host.is_plugin() { return; }
+        self.poll_background_tabs(ctx);
+        if (!self.desktop.restoring() && self.tabs.incoming.is_empty())
+            || self.allow_close || self.tabs_busy() || self.agent_busy(ctx) {
+            return;
+        }
+        if self.restore_next_tab(ctx) { return; }
+        if !self.tabs.incoming.is_empty() {
             let path = self.tabs.incoming.pop_front().unwrap();
             self.request_file(FileAction::OpenPath(path), ctx);
             ctx.request_repaint();

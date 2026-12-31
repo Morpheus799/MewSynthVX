@@ -47,8 +47,7 @@ fn main() -> eframe::Result {
     };
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     mewsynthvx::platform::file_association::register_installed_editor();
-    let mut paths = paths.into_iter();
-    let path = paths.next();
+    let desktop = app::session::Desktop::load();
     let mut gpu = eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
     gpu.instance_descriptor.backends = graphics_backend.backends();
     #[cfg(windows)]
@@ -56,15 +55,10 @@ fn main() -> eframe::Result {
         gpu.instance_descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
     }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_icon(
-                eframe::icon_data::from_png_bytes(include_bytes!(
-                    "../assets/branding/app-icon.png"
-                ))
+        viewport: desktop.viewport().with_icon(
+            eframe::icon_data::from_png_bytes(include_bytes!("../assets/branding/app-icon.png"))
                 .expect("embedded app icon must be a valid PNG"),
-            )
-            .with_inner_size([1360.0, 860.0])
-            .with_min_inner_size([820.0, 560.0]),
+        ),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
             wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(gpu),
@@ -82,8 +76,9 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let mut editor =
-                app::App::new(cc, path, preferences, preferences_error, graphics_backend);
-            editor.attach_instance(owner, paths)?;
+                app::App::new(cc, None, preferences, preferences_error, graphics_backend);
+            editor.resume_desktop(desktop);
+            editor.attach_instance(owner, paths.into_iter())?;
             Ok(Box::new(editor))
         }),
     )

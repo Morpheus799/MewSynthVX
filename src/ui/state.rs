@@ -258,7 +258,7 @@ impl ViewState {
             && (28.0..=1000.0).contains(&self.arrangement_height)
             && [&self.piano, &self.arrangement].iter().all(|v| {
                 v.start.is_finite()
-                    && v.start >= 0.0
+                    && v.start >= v.min_start
                     && v.beat_width.is_finite()
                     && v.beat_width>0.0
             })

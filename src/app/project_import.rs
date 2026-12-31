@@ -539,7 +539,9 @@ impl App {
                 if saved_path.is_none() && (mark_imported_on_open || modified_on_open) {
                     self.editor.mark_imported();
                 }
-                self.preferences.remember_project(&source);
+                if !self.restoring_path(&source) {
+                    self.preferences.remember_project(&source);
+                }
                 self.path = saved_path.or_else(|| self.migration_source.is_none().then(|| source.clone()));
                 self.gesture = None;
                 self.group_gesture = None;
@@ -583,5 +585,6 @@ impl App {
         } else {
             String::new()
         };
+        self.restore_loaded_view();
     }
 }

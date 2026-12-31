@@ -77,6 +77,13 @@ impl Bridge {
             return None;
         }
         let items = inventory();
+        if items.is_empty() {
+            call.reject(Failure(
+                "BUSY",
+                "The editor is restoring projects. Wait for startup to finish, then list projects.",
+            ));
+            return None;
+        }
         let select = q.action == "select_project";
         if select || q.action == "list_projects" {
             if capabilities::validate(q).is_err()

@@ -15,6 +15,10 @@ impl App {
         }
         let active = self.editor.project_id;
         let inventory = || {
+            // Don't let an unbound client attach to the temporary first tab.
+            if self.desktop.restoring() {
+                return Vec::new();
+            }
             if self.host.is_plugin() {
                 return vec![ProjectInfo::new(
                     &self.editor,

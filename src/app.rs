@@ -13,6 +13,7 @@ mod project_import;
 mod project_drop;
 mod project_save;
 mod recovery;
+pub mod session;
 mod tabs;
 mod agent;
 mod tab_bar;
@@ -63,6 +64,7 @@ pub struct App {
     pub recording: Recording,
     pub editor: Editor,
     tabs: tabs::Tabs,
+    desktop: session::Desktop,
     pub synthesis: synthesis::runtime::Runtime,
     pub view: ViewState,
     pub preferences: ui::settings::Preferences,
@@ -283,6 +285,7 @@ impl App {
         let mut app = Self {
             recording: Recording::default(),
             tabs: Default::default(),
+            desktop: Default::default(),
             editor: Editor::new(blank_project(preferences.default_instrument_track)),
             synthesis,
             view,
@@ -458,7 +461,9 @@ impl App {
         {
             self.queue_project_open(path, loaded);
         } else {
-            self.apply_loaded_project(loaded.project, Some(path), true);
+            let remember = !self.restoring_path(&path);
+            self.apply_loaded_project(loaded.project, Some(path), remember);
+            self.restore_loaded_view();
         }
     }
 
@@ -488,7 +493,10 @@ impl App {
                 else{self.status=crate::i18n::t("Finish the current operation first.").into()}
                 return
             }
-            if matches!(action,FileAction::Close){self.cancel_quit()}
+            if matches!(action,FileAction::Close){
+                self.cancel_quit();
+                self.desktop.quitting_from = Some(self.editor.project_id);
+            }
         }
         self.stop_midi_recording(false);
         ui::piano::cancel_audition(self);
@@ -708,6 +716,12 @@ impl App {
     }
 }
 impl eframe::App for App {
+    fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        if !self.host.is_plugin() && !ctx.input(|i| i.viewport().visible() == Some(false)) {
+            self.desktop.window.observe(ctx);
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.view.sync_timeline_bounds(&self.editor);
         self.render_ui(ui);
