@@ -7,9 +7,9 @@ restart() {
     rmdir "$MEWSYNTHVX_UPDATE_DIR" || true
     if [[ $status != 0 ]]; then
         if [[ $(uname) == Darwin ]]; then
-            /usr/bin/osascript -e 'display alert "MewSynthVX update failed" message "Try installing from GitHub Releases."' || true
+            /usr/bin/osascript -e 'display alert (system attribute "MEWSYNTHVX_UPDATE_FAILURE") message (system attribute "MEWSYNTHVX_UPDATE_HINT")' || true
         else
-            notify-send 'MewSynthVX update failed' 'Try installing from GitHub Releases.' || true
+            notify-send "$MEWSYNTHVX_UPDATE_FAILURE" "$MEWSYNTHVX_UPDATE_HINT" || true
         fi
     fi
     if [[ -n $MEWSYNTHVX_UPDATE_PROJECT ]]; then exec "$launch" "$MEWSYNTHVX_UPDATE_PROJECT"; fi
