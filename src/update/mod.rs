@@ -103,7 +103,7 @@ impl Updater {
         let result = match rx.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return None,
-            Err(_) => Err("Update worker stopped".into()),
+            Err(_) => Err(t("Update worker stopped").into()),
         };
         self.worker = None;
         self.downloading = false;
@@ -226,7 +226,10 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                     app.perform_file(FileAction::Close, ctx);
                     return;
                 }
-                Err(error) => app.updater.message = Some(error),
+                Err(error) => {
+                    app.updater.message =
+                        Some(format!("{} ({error})", t("MewSynthVX update failed")))
+                }
             }
         }
     }

@@ -1,7 +1,7 @@
 #[cfg(windows)]
 pub(super) fn in_use() -> Result<bool, String> {
     use std::{os::windows::process::CommandExt, path::PathBuf, process::Command};
-    let tasklist = PathBuf::from(std::env::var_os("SystemRoot").ok_or("Missing SystemRoot")?)
+    let tasklist = PathBuf::from(std::env::var_os("SystemRoot").ok_or_else(|| crate::i18n::t("Missing SystemRoot"))?)
         .join("System32/tasklist.exe");
     for module in ["MewSynthVX Plugin.vst3", "MewSynthVX ARA.vst3"] {
         let output = Command::new(&tasklist)

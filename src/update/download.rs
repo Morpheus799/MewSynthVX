@@ -41,7 +41,11 @@ pub(super) enum Package {
 
 fn root() -> Result<PathBuf> {
     let settings = crate::platform::settings_directory().map_err(anyhow::Error::msg)?;
-    ensure!(settings.is_absolute(), "Invalid update cache directory");
+    ensure!(
+        settings.is_absolute(),
+        "{}",
+        t("Invalid update cache directory")
+    );
     Ok(settings.join("updates"))
 }
 
@@ -115,9 +119,9 @@ impl Update {
                 while offset < end {
                     progress.checkpoint()?;
                     let limit = (end - offset).min(buffer.len() as u64) as usize;
-                    let n = response.read(&mut buffer[..limit]).map_err(|error| {
-                        anyhow::anyhow!("{} ({error})", t("The download was interrupted."))
-                    })?;
+                    let n = response
+                        .read(&mut buffer[..limit])
+                        .map_err(|_| anyhow::anyhow!("{}", t("The download was interrupted.")))?;
                     progress.checkpoint()?;
                     ensure!(n > 0, "{}", t("The download was interrupted."));
                     file.write_all(&buffer[..n])?;
@@ -150,7 +154,11 @@ impl Update {
         let stage = if manual {
             None
         } else {
-            ensure!(self.asset == release::FILE, "Expected an installer");
+            ensure!(
+                self.asset == release::FILE,
+                "{}",
+                t("Expected an installer")
+            );
             Some(
                 tempfile::Builder::new()
                     .prefix("mewsynthvx-update-")
@@ -230,23 +238,29 @@ fn interval(response: &reqwest::blocking::Response, offset: u64, size: u64) -> R
                 .and_then(|s| s.strip_prefix("bytes "))
                 .and_then(|s| s.split_once('/'))
                 .and_then(|(span, total)| Some((span.split_once('-')?, total)))
-                .ok_or_else(|| anyhow::anyhow!("Missing Content-Range"))?;
+                .ok_or_else(|| anyhow::anyhow!("{}", t("Invalid Content-Range")))?;
             let ((start, last), total) = header;
-            let start = start.parse::<u64>()?;
-            let last = last.parse::<u64>()?;
+            let parse = |part: &str| {
+                part.parse::<u64>()
+                    .map_err(|_| anyhow::anyhow!("{}", t("Invalid Content-Range")))
+            };
+            let start = parse(start)?;
+            let last = parse(last)?;
             ensure!(
-                start == offset && last >= start && last < size && total.parse::<u64>()? == size,
-                "Invalid Content-Range"
+                start == offset && last >= start && last < size && parse(total)? == size,
+                "{}",
+                t("Invalid Content-Range")
             );
             (start, last + 1)
         }
-        status => bail!("HTTP {status}"),
+        status => bail!("{}", release::http_status(status)),
     };
     ensure!(
         response
             .content_length()
             .is_none_or(|n| n == range.1 - range.0),
-        "Unexpected update size"
+        "{}",
+        t("Unexpected update size")
     );
     Ok(range)
 }

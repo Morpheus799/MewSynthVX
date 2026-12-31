@@ -29,6 +29,7 @@ pub(super) fn show(bridge: &mut Bridge, preferences: &mut Preferences, ui: &mut 
             t("Ask for approval"),
             t("Automatic"),
             t("Copy configuration"),
+            t("Bridge JSON"),
             "Agent JSON",
             t("MCP configuration"),
             t("Allow agents to access audio clips"),

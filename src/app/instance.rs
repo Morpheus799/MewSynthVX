@@ -31,7 +31,7 @@ pub(super) struct Primary {
 pub fn claim(paths: &[PathBuf]) -> io::Result<Option<Owner>> {
     let root = crate::platform::settings_directory().map_err(io::Error::other)?;
     if !root.is_absolute() {
-        return Err(io::Error::other("Expected absolute settings directory"));
+        return Err(io::Error::other(crate::i18n::t("Expected absolute settings directory")));
     }
     fs::create_dir_all(&root)?;
     claim_in(root.join("standalone"), paths)

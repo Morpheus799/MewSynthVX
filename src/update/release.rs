@@ -1,3 +1,4 @@
+use crate::i18n::t;
 use reqwest::{StatusCode, blocking::Client};
 use semver::Version;
 use serde::Deserialize;
@@ -66,12 +67,26 @@ pub(super) fn client() -> Result<Client, String> {
 
 pub(super) fn http_error(error: reqwest::Error) -> String {
     // GitHub's release asset redirects include temporary access signatures.
-    error.without_url().to_string()
+    if let Some(status) = error.status() {
+        return http_status(status);
+    }
+    t(if error.is_timeout() {
+        "The update request timed out."
+    } else if error.is_connect() {
+        "Could not connect to the update server. Check your network and proxy settings."
+    } else {
+        "The update request failed."
+    })
+    .into()
+}
+
+pub(super) fn http_status(status: StatusCode) -> String {
+    crate::lformat!("Update server returned HTTP {}.", status.as_u16())
 }
 
 pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
     if std::env::consts::ARCH != "x86_64" && !cfg!(target_os = "macos") {
-        return Err("Unsupported update architecture".into());
+        return Err(t("Unsupported update architecture").into());
     }
     let response = client()?.get(LATEST).send().map_err(http_error)?;
     if response.status() == StatusCode::NOT_FOUND {
@@ -83,11 +98,12 @@ pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
         .map_err(http_error)?
         .take(2_000_001)
         .read_to_end(&mut body)
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| t("Could not read the release information."))?;
     if body.len() > 2_000_000 {
-        return Err("Release metadata exceeded size limit".into());
+        return Err(t("Release metadata exceeded size limit").into());
     }
-    let release: Release = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    let release: Release =
+        serde_json::from_slice(&body).map_err(|_| t("Could not read the release information."))?;
     if release.draft || release.prerelease {
         return Ok(None);
     }
@@ -99,14 +115,14 @@ pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
         .assets
         .into_iter()
         .find(|a| a.name == name)
-        .ok_or_else(|| format!("Missing release asset: {name}"))?;
+        .ok_or_else(|| crate::lformat!("Missing release asset: {}", name))?;
     let digest = asset
         .digest
         .and_then(|d| d.strip_prefix("sha256:").map(str::to_owned))
         .filter(|d| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or("Missing SHA-256 digest")?;
+        .ok_or_else(|| t("Missing SHA-256 digest"))?;
     if !(1..=1_000_000_000).contains(&asset.size) {
-        return Err("Invalid installer size".into());
+        return Err(t("Invalid installer size").into());
     }
     Ok(Some(Update {
         asset: name,
@@ -119,9 +135,11 @@ pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
 // GitHub's stable release flag determines eligibility. The complete tag name
 // identifies the release. Only the numeric core is used to prevent downgrades.
 fn release_name<'a>(tag: &'a str, current: &str) -> Result<Option<&'a str>, String> {
-    let name = tag.strip_prefix('v').ok_or("Invalid release tag")?;
-    let remote = Version::parse(name).map_err(|e| e.to_string())?;
-    let current = Version::parse(current).map_err(|e| e.to_string())?;
+    let name = tag
+        .strip_prefix('v')
+        .ok_or_else(|| t("Invalid release tag"))?;
+    let remote = Version::parse(name).map_err(|_| t("Invalid release tag"))?;
+    let current = Version::parse(current).map_err(|_| t("Invalid release tag"))?;
     let number = Version::new(remote.major, remote.minor, remote.patch);
     Ok((number >= current).then_some(name))
 }
