@@ -1,13 +1,7 @@
+use reqwest::{StatusCode, blocking::Client};
 use semver::Version;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
-use std::{
-    fs,
-    io::Read,
-    path::{Path, PathBuf},
-    process::Command,
-};
-use tempfile::TempDir;
+use std::{io::Read, time::Duration};
 
 pub const REPO: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 const LATEST: &str = "https://api.github.com/repos/Morpheus799/MewSynthVX/releases/latest";
@@ -24,9 +18,9 @@ pub const PORTABLE: &str = "MewSynthVX-windows-x86_64-portable.zip";
 
 fn package(plugin: bool) -> &'static str {
     if cfg!(windows) && !plugin {
-        let installed = std::env::current_exe().ok().is_some_and(|exe| {
-            exe.with_file_name("MewSynthVX.install.ini").is_file()
-        });
+        let installed = std::env::current_exe()
+            .ok()
+            .is_some_and(|exe| exe.with_file_name("MewSynthVX.install.ini").is_file());
         if !installed {
             return PORTABLE;
         }
@@ -48,78 +42,52 @@ struct Asset {
     size: u64,
     digest: Option<String>,
 }
+#[derive(Clone)]
 pub struct Update {
     pub asset: &'static str,
     pub version_name: String,
     pub notes: String,
-    size: u64,
-    digest: String,
+    pub size: u64,
+    pub(super) digest: String,
 }
 
-fn fetch(url: &str, path: &Path, limit: u64, timeout: u32) -> Result<bool, String> {
-    #[cfg(windows)]
-    let curl = PathBuf::from(std::env::var_os("SystemRoot").ok_or("Missing SystemRoot")?)
-        .join("System32/curl.exe");
-    #[cfg(unix)]
-    let curl = PathBuf::from("/usr/bin/curl");
-    let mut command = Command::new(curl);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
-    }
-    let output = command
-        .args([
-            "-q",
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--location",
-            "--proto",
-            "=https",
-            "--proto-redir",
-            "=https",
-            "--max-redirs",
-            "5",
-            "--connect-timeout",
-            "10",
-            "--max-time",
-            &timeout.to_string(),
-            "--max-filesize",
-            &limit.to_string(),
-            "--user-agent",
-            concat!("MewSynthVX/", env!("MEWSYNTHVX_VERSION_NAME")),
-            "--write-out",
-            "%{http_code}",
-            "--output",
-        ])
-        .arg(path)
-        .arg(url)
-        .output()
-        .map_err(|e| format!("curl: {e}"))?;
-    // GitHub returns 404 until the fork publishes its first stable release.
-    if url == LATEST && output.status.code() == Some(22) && output.stdout.as_slice() == b"404" {
-        return Ok(false);
-    }
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
-    }
-    if fs::metadata(path).map_err(|e| e.to_string())?.len() > limit {
-        return Err("Download exceeded size limit".into());
-    }
-    Ok(true)
+// Build a fresh client for each check or retry so changes to the system proxy
+// take effect without restarting the editor. Redirects stay on HTTPS.
+pub(super) fn client() -> Result<Client, String> {
+    Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .user_agent(concat!("MewSynthVX/", env!("MEWSYNTHVX_VERSION_NAME")))
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(http_error)
 }
+
+pub(super) fn http_error(error: reqwest::Error) -> String {
+    // GitHub's release asset redirects include temporary access signatures.
+    error.without_url().to_string()
+}
+
 pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
     if std::env::consts::ARCH != "x86_64" && !cfg!(target_os = "macos") {
         return Err("Unsupported update architecture".into());
     }
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let path = dir.path().join("latest.json");
-    if !fetch(LATEST, &path, 2_000_000, 30)? {
+    let response = client()?.get(LATEST).send().map_err(http_error)?;
+    if response.status() == StatusCode::NOT_FOUND {
         return Ok(None);
     }
-    let release: Release = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
+    let mut body = Vec::new();
+    response
+        .error_for_status()
+        .map_err(http_error)?
+        .take(2_000_001)
+        .read_to_end(&mut body)
         .map_err(|e| e.to_string())?;
+    if body.len() > 2_000_000 {
+        return Err("Release metadata exceeded size limit".into());
+    }
+    let release: Release = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
     if release.draft || release.prerelease {
         return Ok(None);
     }
@@ -145,7 +113,7 @@ pub fn latest(plugin: bool) -> Result<Option<Update>, String> {
         version_name: version_name.to_owned(),
         notes: release.body.unwrap_or_default(),
         size: asset.size,
-        digest,
+        digest: digest.to_ascii_lowercase(),
     }))
 }
 // GitHub's stable release flag determines eligibility. The complete tag name
@@ -164,43 +132,5 @@ impl Update {
     }
     pub fn asset_url(&self) -> String {
         format!("{REPO}/download/v{}/{}", self.version_name, self.asset)
-    }
-
-    pub fn download(self) -> Result<TempDir, String> {
-        if self.asset != FILE {
-            return Err("Portable packages must be extracted manually".into());
-        }
-        let dir = tempfile::Builder::new()
-            .prefix("mewsynthvx-update-")
-            .tempdir()
-            .map_err(|e| e.to_string())?;
-        let path = dir.path().join(FILE);
-        fetch(
-            &self.asset_url(),
-            &path,
-            self.size,
-            1800,
-        )?;
-        let mut file = fs::File::open(path).map_err(|e| e.to_string())?;
-        let mut hash = Sha256::new();
-        let mut size = 0u64;
-        let mut buffer = [0u8; 65536];
-        loop {
-            let count = file.read(&mut buffer).map_err(|e| e.to_string())?;
-            if count == 0 {
-                break;
-            }
-            size += count as u64;
-            hash.update(&buffer[..count]);
-        }
-        let digest: String = hash
-            .finalize()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        if size != self.size || digest != self.digest {
-            return Err("Installer SHA-256 verification failed".into());
-        }
-        Ok(dir)
     }
 }

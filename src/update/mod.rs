@@ -1,3 +1,4 @@
+mod download;
 mod install;
 mod plugin;
 mod release;
@@ -7,10 +8,16 @@ use crate::{
     i18n::t,
     settings_store,
 };
-use eframe::egui::{Context, Id, Modal};
+use download::{Package, Progress};
+use eframe::egui::{Context, Id, Modal, ProgressBar, Ui};
 use serde::{Deserialize, Serialize};
 use std::{
-    sync::mpsc::{self, Receiver, TryRecvError},
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::Ordering::Relaxed,
+        mpsc::{self, Receiver, TryRecvError},
+    },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -25,7 +32,9 @@ pub(crate) struct Updater {
     initialized: bool,
     worker: Option<Receiver<Result<Event, String>>>,
     visible: bool,
-    offer: Option<release::Update>,
+    offer: Option<Arc<release::Update>>,
+    saved: Option<PathBuf>,
+    progress: Arc<Progress>,
     message: Option<String>,
     downloading: bool,
     manual: bool,
@@ -33,7 +42,8 @@ pub(crate) struct Updater {
     waiting_for_host: bool,
 }
 enum Event {
-    Checked(Option<release::Update>),
+    Checked(Option<(release::Update, u64)>),
+    Saved(PathBuf),
     Downloaded(tempfile::TempDir, bool),
 }
 
@@ -77,7 +87,16 @@ impl Updater {
         self.prefs.last_check = now();
         let _ = self.save();
         self.message = None;
-        self.run(ctx, move || release::latest(plugin).map(Event::Checked));
+        self.offer = None;
+        self.saved = None;
+        self.progress = Arc::default();
+        self.run(ctx, move || {
+            let offer = release::latest(plugin)?.map(|update| {
+                let cached = update.cached_bytes();
+                (update, cached)
+            });
+            Ok(Event::Checked(offer))
+        });
     }
     fn poll(&mut self, ctx: &Context) -> Option<tempfile::TempDir> {
         let rx = self.worker.as_ref()?;
@@ -88,20 +107,29 @@ impl Updater {
         };
         self.worker = None;
         self.downloading = false;
+        self.progress.verifying.store(false, Relaxed);
+        // A click can arrive after the worker sends its result but before the
+        // next frame handles it. A paused transfer must never trigger a restart.
+        if self.progress.pause.swap(false, Relaxed) {
+            self.message = Some(t("Download paused.").into());
+            return None;
+        }
         match result {
-            Ok(Event::Checked(Some(update))) => {
+            Ok(Event::Checked(Some((update, cached)))) => {
                 if self.visible
                     || (!self.manual
                         && !update.is_current()
                         && self.prefs.ignored != update.version_name)
                 {
-                    self.offer = Some(update);
+                    self.progress.bytes.store(cached, Relaxed);
+                    self.offer = Some(Arc::new(update));
                     self.visible = true;
                     ctx.request_repaint();
                 }
             }
             Ok(Event::Checked(None)) => self.message = Some(t("MewSynthVX is up to date.").into()),
             Err(error) => self.message = Some(error),
+            Ok(Event::Saved(path)) => self.saved = Some(path),
             Ok(Event::Downloaded(dir, in_use)) => {
                 self.waiting_for_host = in_use;
                 return Some(dir);
@@ -109,6 +137,22 @@ impl Updater {
         }
         None
     }
+}
+
+impl Drop for Updater {
+    fn drop(&mut self) {
+        self.progress.pause.store(true, Relaxed);
+    }
+}
+
+fn progress_bar(ui: &mut Ui, bytes: u64, total: u64) {
+    let fraction = bytes as f32 / total as f32;
+    ui.add(ProgressBar::new(fraction).show_percentage());
+    ui.small(format!(
+        "{:.2} / {:.2} MiB",
+        bytes as f64 / 1048576.,
+        total as f64 / 1048576.
+    ));
 }
 
 pub(crate) fn dialog(app: &mut App, ctx: &Context) {
@@ -128,7 +172,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
         || app.settings
         || app.about
         || app.error.is_some();
-    let other_dirty=app.has_dirty_background();
+    let other_dirty = app.has_dirty_background();
     let updater = &mut app.updater;
     if !updater.initialized {
         updater.initialize();
@@ -152,7 +196,11 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
         updater.ready = Some(dir);
     }
     if updater.ready.is_some() && !updater.waiting_for_host {
-        if other_dirty { updater.ready=None;updater.message=Some(t("Save other projects before restarting.").into());return; }
+        if other_dirty {
+            updater.ready = None;
+            updater.message = Some(t("Save other projects before restarting.").into());
+            return;
+        }
         if app.editor.dirty() {
             use crate::ui::prompt::{Choice, unsaved};
             match unsaved(ctx, t("Update and restart")) {
@@ -164,6 +212,7 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                 }
                 Some(Choice::Cancel) => {
                     app.updater.ready = None;
+                    app.updater.offer = None;
                     app.updater.visible = false;
                     return;
                 }
@@ -194,7 +243,40 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
             ui.set_width(410.);
             ui.heading(t("Check for Updates"));
             ui.add_space(10.);
-            if updater.waiting_for_host {
+            if updater.downloading {
+                let progress = &updater.progress;
+                if let Some(update) = &updater.offer {
+                    ui.strong(format!("MewSynthVX {}", update.version_name));
+                    let verifying = progress.verifying.load(Relaxed);
+                    let paused = progress.pause.load(Relaxed);
+                    ui.label(t(if paused {
+                        "Pausing download..."
+                    } else if verifying {
+                        "Verifying update..."
+                    } else {
+                        "Downloading update..."
+                    }));
+                    progress_bar(ui, progress.bytes.load(Relaxed), update.size);
+                    if !paused && !verifying && ui.button(t("Pause")).clicked() {
+                        progress.pause.store(true, Relaxed);
+                    }
+                } else {
+                    ui.spinner();
+                }
+                ctx.request_repaint_after(Duration::from_millis(100));
+            } else if let Some(path) = &updater.saved {
+                ui.strong(t("Download complete and verified."));
+                ui.label(path.display().to_string());
+                ui.horizontal(|ui| {
+                    if ui.button(t("Show in folder")).clicked()
+                        && let Some(dir) = path.parent()
+                        && let Err(error) = crate::platform::open_in_file_manager(dir)
+                    {
+                        app.error = Some(error);
+                    }
+                    dismiss = ui.button(t("Close")).clicked();
+                });
+            } else if updater.waiting_for_host {
                 ui.label(t(
                     "The MewSynthVX plug-in is in use. Close its host, then try again.",
                 ));
@@ -240,24 +322,34 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                     ));
                 }
                 ui.add_space(8.);
-                ui.horizontal_wrapped(|ui| {
-                    if plugin || update.asset == release::PORTABLE {
-                        let label = if plugin { "Download installer" } else { "Download portable ZIP" };
-                        if ui.button(t(label)).clicked() {
-                            if let Err(error) = open::that_detached(update.asset_url()) {
-                                app.error = Some(error.to_string());
-                            }
-                        }
-                    } else if ui
-                        .button(t(if reinstall {
-                            "Reinstall and restart"
-                        } else {
-                            "Update and restart"
-                        }))
-                        .clicked()
-                    {
-                        download = true;
+                let cached = updater.progress.bytes.load(Relaxed);
+                if let Some(message) = &updater.message {
+                    ui.label(message);
+                }
+                if cached > 0 {
+                    progress_bar(ui, cached, update.size);
+                    if cached == update.size {
+                        ui.label(t("Cached package will be verified before use."));
                     }
+                }
+                ui.horizontal_wrapped(|ui| {
+                    let action = if plugin {
+                        "Download installer"
+                    } else if update.asset == release::PORTABLE {
+                        "Download portable ZIP"
+                    } else if reinstall {
+                        "Reinstall and restart"
+                    } else {
+                        "Update and restart"
+                    };
+                    let label = if cached > 0 && cached < update.size {
+                        format!("{} · {}", t("Resume download"), t(action))
+                    } else if updater.message.is_some() && cached == 0 {
+                        format!("{} · {}", t("Retry"), t(action))
+                    } else {
+                        t(action).into()
+                    };
+                    download = ui.button(label).clicked();
                     if ui
                         .button(t(if reinstall {
                             "Close"
@@ -284,29 +376,44 @@ pub(crate) fn dialog(app: &mut App, ctx: &Context) {
                         app.error = Some(error.to_string());
                     }
                 }
-                dismiss = ui.button(t("Close")).clicked();
+                ui.horizontal(|ui| {
+                    retry = ui.button(t("Try again")).clicked();
+                    dismiss = ui.button(t("Close")).clicked();
+                });
             } else {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(t(if updater.downloading {
-                        "Downloading update..."
-                    } else {
-                        "Checking for updates..."
-                    }));
+                    ui.label(t("Checking for updates..."));
                 });
             }
         });
-    if download && let Some(update) = updater.offer.take() {
+    if download && let Some(update) = updater.offer.clone() {
+        let manual = plugin || update.asset == release::PORTABLE;
+        updater.message = None;
         updater.downloading = true;
-        updater.run(ctx, move || check_host(update.download()?));
+        let progress = updater.progress.clone();
+        progress.pause.store(false, Relaxed);
+        updater.run(ctx, move || {
+            let package = update
+                .download(&progress, manual)
+                .map_err(|e| e.to_string())?;
+            match package {
+                Package::Manual(path) => Ok(Event::Saved(path)),
+                Package::Installer(dir) => check_host(dir),
+            }
+        });
     } else if retry && let Some(dir) = updater.ready.take() {
         updater.waiting_for_host = false;
         updater.downloading = true;
+        updater.progress.verifying.store(true, Relaxed);
         updater.run(ctx, move || check_host(dir));
+    } else if retry {
+        updater.check(ctx, true, plugin);
     } else if dismiss || (modal.should_close() && !updater.downloading) {
         updater.ready = None;
         updater.waiting_for_host = false;
         updater.offer = None;
+        updater.saved = None;
         updater.message = None;
         updater.visible = false;
         if let Err(e) = updater.save() {

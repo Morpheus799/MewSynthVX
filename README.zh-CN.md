@@ -29,7 +29,9 @@ MewSynthVX 是一款用 Rust 与 egui 构建的歌声与乐器合成编辑器，
 
 Linux x64 和 Intel Mac 安装包仍可从 [v1.5.0-mew](https://github.com/Morpheus799/MewSynthVX/releases/tag/v1.5.0-mew) 下载。后续版本请按下方的 [Linux](#linux) 或 [macOS](#macos) 说明自行编译。Linux 插件需要支持 X11 的宿主。
 
-Windows 和 macOS 安装包没有开发者签名。独立编辑器每 24 小时检查一次更新，也可使用 **帮助 → 检查更新**。安装版会校验安装包的 SHA-256，再执行更新并重启。便携版请下载新 ZIP，关闭编辑器后完整解压。便携版和安装版都使用下方的用户配置目录。
+Windows 和 macOS 安装包没有开发者签名。独立编辑器每 24 小时检查一次更新，也可使用 **帮助 → 检查更新**。检查和下载会读取代理环境变量以及 Windows、macOS 的系统代理设置。下载可暂停，网络中断或关闭编辑器后，再次检查更新即可继续。若服务器不支持续传，会从头下载。
+
+更新包缓存在用户配置目录的 `updates` 子目录中。每次复用前都会核对文件大小和 SHA-256。安装版会在安装后重启。便携版和插件可点击「在文件夹中显示」，关闭编辑器或宿主后再解压 ZIP 或运行安装包。
 
 MewSynthVX 插件使用独立的类标识。已有 DAW 工程如果使用 RynthVX 插件，请保留原插件。要迁移到 MewSynthVX，可先用原插件导出工程，再用新插件打开。
 
@@ -175,7 +177,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install_vst3.ps1
 支持 X11 与 Wayland，渲染后端可使用 Vulkan 或 OpenGL。Ubuntu 24.04 参考命令如下：
 
 ```sh
-sudo apt install build-essential pkg-config libasound2-dev libwayland-dev libxkbcommon-dev \
+sudo apt install build-essential pkg-config libssl-dev libasound2-dev libwayland-dev libxkbcommon-dev \
   fontconfig fonts-noto-cjk libvulkan1 libegl1 libgl1 xdg-desktop-portal xdg-desktop-portal-gtk
 cargo build --release --locked --bins
 ./target/release/mewsynthvx

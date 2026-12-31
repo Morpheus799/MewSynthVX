@@ -29,7 +29,9 @@ Choose a package from [MewSynthVX Releases](https://github.com/Morpheus799/MewSy
 
 Linux x64 and Intel Mac packages remain available in [v1.5.0-mew](https://github.com/Morpheus799/MewSynthVX/releases/tag/v1.5.0-mew). For newer versions, build from source using the [Linux](#linux) or [macOS](#macos) instructions below. Linux plug-ins require an X11-compatible host.
 
-Windows and macOS installers are unsigned. The desktop app checks this repository for updates every 24 hours. You can also use **Help → Check for Updates**. The installed editor verifies the installer's SHA-256 digest before updating and restarting. For portable updates, download the new ZIP, close the editor and extract the full archive. Both Windows editions use the user profile directories below.
+Windows and macOS installers are unsigned. The desktop app checks for updates every 24 hours. You can also use **Help → Check for Updates**. Checks and downloads use proxy environment variables and the Windows or macOS system proxy settings. Pause a download or check again after a network interruption or restart to resume it. Servers without range support restart the download from the beginning.
+
+The editor caches downloads under `updates` in your profile and checks file size and SHA-256 before each use. The installed editor restarts after installation. For portable and plug-in updates, click **Show in folder**, then close the editor or host before extracting the ZIP or running the installer.
 
 MewSynthVX uses distinct plug-in class IDs. Keep RynthVX installed for DAW sessions that reference its plug-ins. To migrate a project, export it from the original plug-in and open it in MewSynthVX.
 
@@ -175,7 +177,7 @@ Run `install_vst3.ps1` from an Administrator PowerShell prompt to copy the bundl
 Supports X11 and Wayland, using Vulkan or OpenGL. Example build commands for Ubuntu 24.04:
 
 ```sh
-sudo apt install build-essential pkg-config libasound2-dev libwayland-dev libxkbcommon-dev \
+sudo apt install build-essential pkg-config libssl-dev libasound2-dev libwayland-dev libxkbcommon-dev \
   fontconfig fonts-noto-cjk libvulkan1 libegl1 libgl1 xdg-desktop-portal xdg-desktop-portal-gtk
 cargo build --release --locked --bins
 ./target/release/mewsynthvx
