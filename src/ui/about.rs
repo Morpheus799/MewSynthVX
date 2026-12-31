@@ -36,7 +36,13 @@ pub fn dialog(app: &mut App, ctx: &Context) {
             ui.add_space(12.0);
             details(ui);
             ui.add_space(12.0);
-            ui.hyperlink_to("GitHub · Morpheus799/MewSynthVX", env!("CARGO_PKG_REPOSITORY"));
+            let homepage = env!("CARGO_PKG_REPOSITORY");
+            if ui.link("GitHub · Morpheus799/MewSynthVX").on_hover_text(homepage).clicked()
+                && let Err(error) = open::that_detached(homepage)
+            {
+                app.about = false;
+                app.error = Some(format!("{homepage}\n{error}"));
+            }
         });
     if modal.should_close() {
         app.about = false;
