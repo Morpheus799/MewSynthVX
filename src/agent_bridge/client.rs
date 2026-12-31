@@ -7,7 +7,7 @@ use super::{
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
-    io::Read,
+    io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -151,6 +151,29 @@ impl Client {
             return Err("Action unavailable. Check capabilities and editor version.".into());
         }
         let id = Uuid::new_v4().to_string();
+        let started = now();
+        let result = self.exchange(&id, action, kind, args, context);
+        let status = match &result {
+            Ok(value) if value["ok"] == true => "OK",
+            Ok(value) => value["error"]["code"]
+                .as_str()
+                .unwrap_or("INVALID_RESPONSE"),
+            Err(_) if self.cancelled.load(Ordering::Acquire) => "CANCELLED",
+            Err(_) => "CLIENT_ERROR",
+        };
+        // Never include request arguments, project paths, credentials or result data.
+        let _ = record(&self.root, &id, action, started, status);
+        result
+    }
+
+    fn exchange(
+        &self,
+        id: &str,
+        action: &str,
+        kind: &str,
+        args: Value,
+        context: Option<&Value>,
+    ) -> Result<Value> {
         let session = &self.descriptor["sessionId"];
         let deadline = now() + 55_000;
         let mut q = json!({"protocolVersion":3,"sessionId":session,"token":self.descriptor["token"],
@@ -197,18 +220,62 @@ impl Client {
                 }
                 return Err("Cancelled. Check the project before retrying.".into());
             }
-            if now() >= deadline
-                || start.elapsed() >= Duration::from_secs(56)
-                || read(&self.root.join("host.json")).is_ok_and(|d| d["sessionId"] != *session)
-                || !self.root.join("host.json").exists()
-            {
-                let _ = fs::remove_file(&req);
-                return Err(
-                    "Bridge timed out or session changed. Check the project before retrying."
-                        .into(),
-                );
+            let descriptor = self.root.join("host.json");
+            let failure = if !descriptor.exists() {
+                Some((
+                    "BRIDGE_CLOSED",
+                    "The editor bridge closed. Check the project before retrying.",
+                ))
+            } else if read(&descriptor).is_ok_and(|d| d["sessionId"] != *session) {
+                Some((
+                    "SESSION_CHANGED",
+                    "Bridge session changed. Recheck permissions and the project before retrying.",
+                ))
+            } else if now() >= deadline || start.elapsed() >= Duration::from_secs(56) {
+                Some((
+                    "BRIDGE_TIMEOUT",
+                    "No editor response within 55 seconds. Check the project before retrying.",
+                ))
+            } else {
+                None
+            };
+            if let Some((code, message)) = failure {
+                if fs::remove_file(&req).is_err() {
+                    let _ = publish_bytes(&res.with_extension("cancel"), b"");
+                }
+                return Ok(json!({"ok":false,"error":{"code":code,"message":message}}));
             }
             thread::sleep(Duration::from_millis(70));
         }
     }
+}
+
+// One bounded, best-effort log shared by the CLI and MCP, in the private bridge directory.
+fn record(root: &Path, id: &str, action: &str, started: u64, status: &str) -> std::io::Result<()> {
+    let path = root.join("requests.jsonl");
+    let mut options = fs::OpenOptions::new();
+    options.read(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = match options.create_new(true).open(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            plain(&path, false)?;
+            options.create_new(false).open(&path)?
+        }
+        other => other?,
+    };
+    if file.try_lock().is_err() {
+        return Ok(());
+    }
+    if file.metadata()?.len() >= 2 * 1024 * 1024 {
+        file.set_len(0)?;
+    }
+    use std::io::{Seek, SeekFrom};
+    file.seek(SeekFrom::End(0))?;
+    let entry = json!({"startedEpochMs":started,"durationMs":now().saturating_sub(started),
+        "id":id,"action":action,"status":status});
+    writeln!(file, "{entry}")
 }
