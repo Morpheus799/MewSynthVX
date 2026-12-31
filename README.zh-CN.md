@@ -130,8 +130,8 @@ MewSynthVX 首次启动时会尝试从 RynthVX 复制已有偏好设置和资源
 
 [根目录 Cargo.toml](Cargo.toml) 统一管理版本号和版本名。
 
-- **版本号** `workspace.package.version` 使用 Cargo 的三段式版本，例如 `1.6.1`。编辑器、插件和安装包共用该版本号。
-- **版本名** `workspace.metadata.mewsynthvx.version-name` 以版本号开头，例如 `1.6.1-mew`。关于页、CLI、MCP 和 GitHub Release 显示完整名称。
+- **版本号** `workspace.package.version` 使用 Cargo 的三段式版本，例如 `1.6.2`。编辑器、插件和安装包共用该版本号。
+- **版本名** `workspace.metadata.mewsynthvx.version-name` 以版本号开头，例如 `1.6.2-mew`。关于页、CLI、MCP 和 GitHub Release 显示完整名称。
 
 更新器通过完整标签 `v<版本名>` 识别发行版，跳过版本号更低的发行版。修改版本号后同步根目录的 `Cargo.lock`。发布说明可写入 `installers/notes/<标签>.md`。
 
