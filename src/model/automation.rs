@@ -71,10 +71,9 @@ impl Parameter {
             Self::Vibrato => (0.0, 2.0),
             Self::Voicing | Self::Rap => (0.0, 1.0),
             Self::Mouth => (-1.0, 1.0),
-            Self::VocalMode(_) => {
-                let (_,high)=crate::synthesis::experiments::ExperimentalSettings::ui().style_range();
-                (-high,high)
-            },
+            Self::VocalMode(_) => crate::synthesis::experiments::ExperimentalSettings::ui().style_offset_range(),
+            Self::Experimental {key,..} if key.starts_with("vocalModeComponent_") =>
+                crate::synthesis::experiments::ExperimentalSettings::ui().style_offset_range(),
             Self::Experimental {key,..} if key=="growl_frequency" => (30.0,90.0),
             Self::Experimental {key,..} if key=="ddsDefaultStyle" => (-3.0,3.0),
             Self::Experimental {key,..} if key.starts_with("ddsPhoneMix_") => (0.0,1.0),

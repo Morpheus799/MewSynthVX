@@ -32,6 +32,12 @@ impl ExperimentalSettings {
         let max = if self.enabled && self.extended_styles { 300.0 } else { 150.0 };
         (if self.enabled && self.negative_styles { -max } else { 0.0 }, max)
     }
+    /// Automation offsets can reduce a positive base even when negative
+    /// absolute weights are disabled. Only the combined value is clamped.
+    pub fn style_offset_range(self) -> (f64, f64) {
+        let (_, high) = self.style_range();
+        (-high, high)
+    }
     pub fn expression_factor(self) -> f32 {
         if self.extended_expression { 2.0 } else { 1.0 }
     }

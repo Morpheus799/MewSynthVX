@@ -51,7 +51,7 @@ pub fn request(method:&str,args:&[Value])->Option<Result<Value,String>> {
                     let instrument=args.get(1).and_then(Value::as_bool)==Some(true);
                     let display=match &parameter {Parameter::Pitch=>"Pitch Deviation",Parameter::Vibrato=>if instrument{"Vibrato"}else{"Vibrato Envelope"},Parameter::Loudness=>if instrument{"Gain"}else{"Loudness"},
                         Parameter::Tension=>"Tension",Parameter::Breathiness=>if instrument{"Roughness"}else{"Breathiness"},Parameter::Voicing=>"Voicing",Parameter::Gender=>"Gender",Parameter::ToneShift=>"Tone Shift",Parameter::Mouth=>"Mouth Opening",Parameter::Rap=>"Rap Intonation",_=>parameter.label()};
-                    let (low,high)=if key=="dynamics"{(-1.,1.)}else if key.starts_with("vocalMode_"){(0.,150.)}else{(low,high)};
+                    let (low,high)=if key=="dynamics"{(-1.,1.)}else{(low,high)};
                     return Ok(json!({"displayName":display,"typeName":key,"range":[low,high],"defaultValue":default}));
                 }
                 let mut curve:Automation=serde_json::from_value(arg(0)?.clone()).map_err(|e|e.to_string())?;curve.validate()?;

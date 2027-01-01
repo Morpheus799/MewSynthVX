@@ -7,8 +7,7 @@ pub(super) fn range(app:&App,parameter: &Parameter, zoom: f32) -> (f64, f64) {
         Parameter::ToneShift => (-400.0, 400.0),
         Parameter::Vibrato => (0.0, 2.0),
         Parameter::Rap => (0.0, 1.0),
-        Parameter::VocalMode(_) => crate::synthesis::experiments::ExperimentalSettings::ui().style_range(),
-        Parameter::Experimental {..} => parameter.range(),
+        Parameter::VocalMode(_) | Parameter::Experimental {..} => parameter.range(),
         _ => (-1.0, 1.0),
     }};
     let factor=if !app.editor.current_track().is_instrument() && matches!(parameter,Parameter::Loudness|Parameter::Tension|Parameter::Breathiness|Parameter::Voicing|Parameter::Gender|Parameter::ToneShift|Parameter::Mouth) {

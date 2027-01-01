@@ -5,7 +5,14 @@ class Automation extends Nested {
   getDefinition(){return __rpc('automation.definition',[this.type,__instrumentObject(this)]);}
   getAllPoints(){const p=this.data.points;return Array.from({length:p.length/2},(_,i)=>[p[2*i],p[2*i+1]]);}
   getPoints(begin,end){begin=__integer(begin);end=__integer(end);return this.getAllPoints().filter(p=>p[0]>=begin&&p[0]<=end);}
-  add(time,value){time=__integer(time);value=Math.fround(__number(value));const old=this.getAllPoints(),points=old.filter(p=>p[0]!==time);const added=points.length===old.length;points.push([time,value]);points.sort((a,b)=>a[0]-b[0]);this.data.points=points.flat();return added;}
+  add(time,value){
+    time=__integer(time);value=Math.fround(__number(value));
+    if(this.type.startsWith('vocalMode_')){
+      const [low,high]=this.getDefinition().range;
+      if(value<low||value>high)throw new RangeError('Vocal mode offset outside parameter range');
+    }
+    const old=this.getAllPoints(),points=old.filter(p=>p[0]!==time);const added=points.length===old.length;points.push([time,value]);points.sort((a,b)=>a[0]-b[0]);this.data.points=points.flat();return added;
+  }
   remove(begin,end){begin=__integer(begin);end=end===undefined?begin:__integer(end);const points=this.getAllPoints(),kept=points.filter(p=>p[0]<begin||p[0]>end);this.data.points=kept.flat();return kept.length!==points.length;}
   removeAll(){this.data.points=[];}
   get(time){return __rpc('automation.sample',[this.data,this.type,__integer(time),false]);}
