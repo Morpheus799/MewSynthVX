@@ -47,6 +47,7 @@ enum Op {
     Curve(usize, usize, String),
     Sample(usize, usize, String, i64),
     SetCurve(usize, usize, String, Vec<(i64, f64)>, String),
+    ReplaceCurveRange(usize, usize, String, i64, i64, Vec<(i64,f64)>),
     AddPoint(usize, usize, String, i64, f64),
     ClearRange(usize, usize, String, i64, i64),
 }
@@ -465,6 +466,31 @@ impl State {
                 self.progress.update(|v|v.curve(t,r,old,&points));
                 let a=self.edit(t,g)?.automation_mut(&p);
                 a.points=points;a.mode=mode;
+                a.validate()?;
+            }
+            ReplaceCurveRange(t,g,key,first,end,points)=>{
+                time(first)?;time(end)?;
+                check(first<end,"Expected first < endExclusive")?;
+                let p=parameter(key)?;
+                let range=self.curve_range(t,g,&p);
+                let mut prior=None;
+                for &pt in &points {
+                    point(range,pt)?;
+                    check((first..end).contains(&pt.0) && prior.is_none_or(|x|x<pt.0),
+                        "Points must increase strictly inside [first, endExclusive)")?;
+                    prior=Some(pt.0);
+                }
+                if matches!(p,Parameter::VocalMode(_)) && !points.is_empty() {
+                    self.check_mode_write(t,g,p.label())?;
+                }
+                let old=self.group(t,g)?.automation(&p).map_or(&[][..],|a|a.points.as_slice());
+                let lo=old.partition_point(|pt|pt.0<first);
+                let hi=old.partition_point(|pt|pt.0<end);
+                if old[lo..hi]==points {return Ok(Value::Null);}
+                let r=self.reference(t,g)?;
+                self.progress.update(|v|v.local(t,r,first,end-1));
+                let a=self.edit(t,g)?.automation_mut(&p);
+                a.points.splice(lo..hi,points);
                 a.validate()?;
             }
             AddPoint(t,g,key,x,y)=>{

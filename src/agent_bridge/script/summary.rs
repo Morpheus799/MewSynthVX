@@ -284,11 +284,33 @@ pub(super) fn describe(before: &Project, state: &State) -> ScriptResult<(Value, 
                     regions.local(ti, r, first.0, last.0)
                 }
                 regions.curve(ti, r, prior, &a.points);
-                let change = prior
+                // A cubic point also affects the slope of its adjacent segments.
+                let neighbors = if a.mode == "cubic" || old.is_some_and(|c| c.mode == "cubic") {
+                    2
+                } else {
+                    1
+                };
+                let shared = prior
                     .iter()
                     .zip(&a.points)
-                    .position(|(x, y)| x != y)
-                    .unwrap_or(points.min(a.points.len()));
+                    .take_while(|(x, y)| x == y)
+                    .count();
+                let suffix = prior[shared..]
+                    .iter()
+                    .rev()
+                    .zip(a.points[shared..].iter().rev())
+                    .take_while(|(x, y)| x == y)
+                    .count();
+                for pts in [prior, a.points.as_slice()] {
+                    if !pts.is_empty() {
+                        let l = shared.saturating_sub(neighbors);
+                        let h = (pts.len() - suffix + neighbors).min(pts.len());
+                        if l < h {
+                            regions.local(ti, r, pts[l].0, pts[h - 1].0);
+                        }
+                    }
+                }
+                let change = shared;
                 let point = |points: &[(i64, f64)]| {
                     points
                         .get(change)

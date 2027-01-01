@@ -46,6 +46,8 @@ const mew = Object.freeze({
             curve: key => call("curve", key),
             sample: (key, position) => call("sample", key, position),
             setCurve: (key, points, mode = "cubic") => call("setCurve", key, points, mode),
+            replaceCurveRange: (key, first, endExclusive, points) =>
+                call("replaceCurveRange", key, first, endExclusive, points),
             addPoint: (key, position, value) => call("addPoint", key, position, value),
             clearRange: (key, start, end) => call("clearRange", key, start, end)
         };
