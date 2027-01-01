@@ -1,9 +1,11 @@
 //! Local CLI transport. Keep credentials inside this module and strip the
 //! session identifier before returning any response to the caller.
+mod arguments;
 use super::{
     capabilities, now,
     transport::{REQUEST_LIMIT, plain, publish_bytes},
 };
+pub use arguments::argument_error;
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
@@ -125,6 +127,12 @@ impl Client {
         if dry {
             return self.query("preview_script", args);
         }
+        self.apply_script(args, revision)
+    }
+    pub fn run_preview(&self, token: &str, revision: &str) -> Result<Value> {
+        self.apply_script(json!({"previewToken":token}), Some(revision))
+    }
+    fn apply_script(&self, args: Value, revision: Option<&str>) -> Result<Value> {
         let context = self.query("get_project", json!({}))?;
         if context["ok"] != true {
             return Ok(context);
@@ -143,12 +151,16 @@ impl Client {
         } else {
             "query"
         };
-        if !self.capabilities().as_array().is_some_and(|items| {
+        let manifest = self.capabilities();
+        let Some(entry) = manifest.as_array().and_then(|items| {
             items
                 .iter()
-                .any(|x| x["action"] == action && x["kind"] == kind)
-        }) {
+                .find(|x| x["action"] == action && x["kind"] == kind)
+        }) else {
             return Err("Action unavailable. Check capabilities and editor version.".into());
+        };
+        if let Some(err) = argument_error(action, &entry["schema"], &args) {
+            return Ok(err);
         }
         let id = Uuid::new_v4().to_string();
         let started = now();

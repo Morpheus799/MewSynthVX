@@ -21,6 +21,7 @@ const HELP: &str = "MewSynthVX.Cli [--json] [--project ID] COMMAND
   query ACTION [JSON_OBJECT]                 Read any advertised query
   docs script-api                            Offline JavaScript reference
   script run (--code JS | --file FILE | --stdin) [--dry-run] [--revision REV]
+  script run --preview-token TOKEN --revision REV
   midi import --file FILE [--with-time] [--dry-run] [--revision REV]
 Use --dry-run to preview. Applying a script follows the editor permission.
 Track and group indices start at 1. Writes are never retried automatically.";
@@ -94,6 +95,9 @@ fn edit(args: &[&str], midi: bool, project: Option<&str>) -> Result<Value> {
     let mut args = args.iter().copied();
     while let Some(flag) = args.next() {
         match flag {
+            "--preview-token" if !midi && input.is_none() => {
+                input = Some((flag, args.next().ok_or("Missing token")?))
+            }
             "--dry-run" if !dry => dry = true,
             "--with-time" if midi && !with_time => with_time = true,
             "--revision" if rev.is_none() => rev = Some(args.next().ok_or("Missing revision")?),
@@ -108,6 +112,15 @@ fn edit(args: &[&str], midi: bool, project: Option<&str>) -> Result<Value> {
         return Err("--revision is for applying a previewed script".into());
     }
     let code = match input {
+        Some(("--preview-token", token)) => {
+            if dry {
+                return Err("Use a token only to apply a preview".into());
+            }
+            let rev = rev.ok_or("Missing --revision for preview token")?;
+            return Client::connect()?
+                .for_project(project)?
+                .run_preview(token, rev);
+        }
         Some(("--file", file)) if midi => midi_script(Path::new(file), with_time)?,
         Some(("--file", file)) => source(File::open(file).map_err(|e| e.to_string())?)?,
         Some(("--stdin", _)) => source(io::stdin().lock())?,
@@ -144,7 +157,9 @@ fn run(args: &[&str]) -> Result<Value> {
         ),
         _ => return Err("Unknown command. See --help.".into()),
     };
-    if name == "render_audio_range" && args["delivery"] == "audio" {
+    if matches!(name, "render_audio_range" | "preview_render_audio_range")
+        && args["delivery"] == "audio"
+    {
         return Err("Use delivery=file in the CLI. Inline audio requires MCP.".into());
     }
     Client::connect()?.for_project(project)?.query(name, args)
