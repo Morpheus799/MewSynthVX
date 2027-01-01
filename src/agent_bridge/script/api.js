@@ -31,6 +31,7 @@ const mew = Object.freeze({
         const call = (name, ...args) => request(name, track, group, ...args);
         return {
             info: () => call("info"),
+            capabilities: () => call("capabilities"),
             notes: () => call("notes"),
             addNote: note => call("addNote", note),
             updateNote: (id, patch) => call("updateNote", id, patch),

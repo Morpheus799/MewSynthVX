@@ -109,8 +109,15 @@ Objects returned by queries are snapshots. Only the operations below mutate the 
   mew.mixer(track,{gainDecibel,pan,mute,solo}) accepts a partial patch. Gain −48..12 dB, pan −1..1.
 - mew.voices() lists available singers. mew.setVoice(track,databaseId,revision) uses the exact
   strings from one entry and sets all references on that track. Check vocalModes before use.
+  Each entry includes family, defaultLanguage, languages, vocalModes and hiddenVocalModes.
+  Use defaultLanguage even when the first language differs. When modeCatalogueComplete is
+  false, loading the singer may reveal more modes. Filter large lists before printing.
 - const g = mew.group(track, group = 1). Use g.info() for offset, boundaries, singer and
   sharing. Shared content must be unlinked in the editor before editing.
+- g.capabilities() resolves the singer for this reference, including inherited settings.
+  Inspect voice, parameters, vocalModeRange and vocalModeOffsetRange before editing.
+  The MCP get_parameters query accepts trackIndex and optional groupIndex (default 1).
+  Check supported and reason for each curve. Only Sv2 uses mouthOpening.
 - g.notes() returns notes with stable string id, onset, duration, pitch, lyrics, phonemes, mode
   and attributes. g.addNote({onset,duration,pitch,lyrics}) returns an id. Lyrics default to la.
   g.updateNote(id,patch) and g.removeNote(id) use that string. Re-read IDs after applying edits.
@@ -127,10 +134,15 @@ Objects returned by queries are snapshots. Only the operations below mutate the 
   with optional leftOffset, strength, activity and position (−1..1). Phone arrays replace whole arrays.
 - mew.parameters() lists standard keys, defaults and ranges. pitchDelta is in cents. Other keys
   include vibratoEnv, loudness, tension, breathiness, voicing, gender, toneShift, mouthOpening,
-  rapIntonation and vocalMode_NAME. g.curve(key) returns {mode,points,range,default}.
+  rapIntonation and vocalMode_NAME. Use the rIntonation note attribute for rap.
+  g.curve(key) returns {mode,points,range,default}.
   g.sample(key,position) interpolates. g.addPoint(key,position,value) inserts or updates.
   g.clearRange(key,start,end) removes points inclusively. g.setCurve(key,[[position,value],...],mode)
   replaces the entire curve, positions strictly increasing. Modes are cubic (default), cosine, linear.
+- Use the exact mode name, e.g. vocalMode_Power. A curve adds percentage points to
+  the static setting. A base of 100 with an offset of −40 yields 60 before shaping.
+  Offsets span ±150 (±300 with extended styles). Unknown modes can be inspected and
+  cleared. New points require a mode listed for the resolved singer.
 
 Example for inspecting a selection and changing vibrato on selected notes only
 

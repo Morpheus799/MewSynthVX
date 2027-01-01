@@ -2,6 +2,7 @@ mod insights;
 pub(super) mod vocals;
 
 use super::{EXPIRED, Failure, INVALID, MISSING, Permission, Request, Result, capabilities};
+use super::voices::Voices;
 use crate::{
     editor::Editor,
     model::{Group, GroupRef, Note, Project, QUARTER, Track},
@@ -89,10 +90,13 @@ fn read(q: &Request, e: &Editor, s: &Runtime) -> Result<Value> {
     match q.action.as_str() {
         "get_editor_context" => return Ok(vocals::context(e)),
         "list_voices" => {
-            let voices = vocals::voices(s);
+            let voices = Voices::new(s).entries;
             return Ok(json!({"total":voices.len(),"voices":&voices[page(q,voices.len())]}));
         }
-        "get_parameters" => return Ok(vocals::parameters()),
+        "get_parameters" if q.args.get("trackIndex").is_none() => {
+            if q.args.get("groupIndex").is_some() {return Err(INVALID);}
+            return Ok(super::voices::parameters(None, s.library.settings.experiments));
+        }
         "get_synthesis_status" => {
             return Ok(
                 json!({"busy":s.is_busy(),"synthesizing":s.is_synthesizing(),"loading":s.is_loading(),"projectError":s.project_error().is_some(),"hasAudio":s.has_audio()}),
@@ -119,6 +123,15 @@ fn read(q: &Request, e: &Editor, s: &Runtime) -> Result<Value> {
     let ti = index(q, "trackIndex");
     let t = p.tracks.get(ti).ok_or(MISSING)?;
     Ok(match q.action.as_str() {
+        "get_parameters" => {
+            if t.is_instrument() || t.is_instrumental() {
+                return Err(Failure("WRONG_TRACK_TYPE", "Vocal track required"));
+            }
+            let r = reference(t, index(q, "groupIndex"))?;
+            let voices = Voices::new(s);
+            let voice = voices.resolve(t, r).ok_or(Failure("VOICE_UNAVAILABLE", "Select an installed singer first"))?;
+            super::voices::parameters(Some(voice), voices.settings)
+        }
         "get_group" | "unlink_group" => {
             let i = index(q, "groupIndex");
             let (r, g) = group(p, t, i)?;

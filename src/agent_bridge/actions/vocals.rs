@@ -1,26 +1,5 @@
 use super::*;
-use crate::{model::Parameter, synthesis::plan::OwnerId};
-
-pub(in crate::agent_bridge) fn parameters() -> Value {
-    json!(Parameter::ALL.map(|p| {
-        let (min, max) = p.range();
-        json!({"key":p.key(),"min":min,"max":max,"default":p.default_value()})
-    }))
-}
-
-pub(in crate::agent_bridge) fn voices(s: &Runtime) -> Vec<Value> {
-    s.library
-        .catalog()
-        .into_iter()
-        .flat_map(|c| &c.entries)
-        .filter(|v| v.availability.is_loadable() && v.family.is_some())
-        .map(|v| {
-            json!({"databaseId":v.database_id,"revision":v.revision.to_string(),
-            "name":v.display_name,"languages":v.languages,
-            "vocalModes":v.configuration.as_ref().map(|c|c.vocal_mode_names()).unwrap_or_default()})
-        })
-        .collect()
-}
+use crate::synthesis::plan::OwnerId;
 
 pub(in crate::agent_bridge) fn context(e: &Editor) -> Value {
     let t = e.current_track();

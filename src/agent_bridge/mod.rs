@@ -4,6 +4,7 @@ mod audio;
 use activity::Indicator;
 pub(crate) use activity::{Activity, Phase};
 mod capabilities;
+mod voices;
 pub mod client;
 pub(crate) mod onboarding;
 pub(crate) use actions::Preview;

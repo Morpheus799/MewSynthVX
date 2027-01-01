@@ -117,7 +117,7 @@ const ACTIONS: &[Action] = &[
     action(
         "query",
         "list_voices",
-        "Loadable local singers and vocal modes.",
+        "Loadable singers, families, default and supported languages, declared and loaded vocal modes.",
         &[],
         PAGE,
         &[],
@@ -125,9 +125,9 @@ const ACTIONS: &[Action] = &[
     action(
         "query",
         "get_parameters",
-        "Available standard vocal curves and their ranges.",
+        "Curve ranges and families. Pass trackIndex and optionally groupIndex (default 1) for resolved support, restrictions and vocal mode offsets.",
         &[],
-        &[],
+        GROUP,
         &[],
     ),
     action(

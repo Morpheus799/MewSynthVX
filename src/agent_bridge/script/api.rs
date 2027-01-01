@@ -1,11 +1,8 @@
 //! No project deserialization from JS. Even a direct __host call uses this allowlist.
-use super::super::actions::vocals;
+use super::super::voices::{self, Singer, Voices};
 use crate::{
     model::*,
-    synthesis::{
-        runtime::Runtime,
-        voice::{VoiceFamily, VoiceRevision},
-    },
+    synthesis::runtime::Runtime,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -37,6 +34,7 @@ enum Op {
     Mixer(usize, Extra),
     SetVoice(usize, String, String),
     Info(usize, usize),
+    Capabilities(usize, usize),
     Notes(usize, usize),
     AddNote(usize, usize, Extra),
     UpdateNote(usize, usize, String, Extra),
@@ -55,8 +53,8 @@ pub(super) struct State {
     pub output: Vec<String>,
     pub touched: BTreeSet<(usize, usize)>,
     timing: BTreeSet<(usize, usize)>,
-    voices: Vec<Value>,
-    singers: Vec<(VoiceRevision, VoiceFamily)>,
+    voices: Voices,
+    written_modes: BTreeSet<(usize, usize, String)>,
     printed: usize,
     traffic: usize,
     calls: usize,
@@ -192,9 +190,8 @@ fn parameter(key: String) -> Result<Parameter> {
         .find(|p| p.key() == key)
         .ok_or_else(|| format!("Unknown parameter: {key}"))
 }
-fn point(p: &Parameter, (x, y): (i64, f64)) -> Result<()> {
+fn point((lo,hi): (f64,f64), (x, y): (i64, f64)) -> Result<()> {
     time(x)?;
-    let (lo, hi) = p.range();
     check((lo..=hi).contains(&y), "Point outside parameter range")
 }
 
@@ -203,15 +200,8 @@ impl State {
         Self {
             project,
             context,
-            voices: vocals::voices(s),
-            singers: s
-                .library
-                .catalog()
-                .into_iter()
-                .flat_map(|c| &c.entries)
-                .filter(|v| v.availability.is_loadable())
-                .filter_map(|v| Some((v.revision, v.family?)))
-                .collect(),
+            voices: Voices::new(s),
+            written_modes: Default::default(),
             output: vec![],
             progress: Default::default(),
             touched: BTreeSet::new(),
@@ -248,6 +238,18 @@ impl State {
             .group(&self.reference(t, g)?.group_id)
             .ok_or("Missing group".into())
     }
+    fn singer(&self, t:usize, g:usize) -> Result<&Singer> {
+        self.voices.resolve(self.track(t)?,self.reference(t,g)?)
+            .ok_or_else(|| "Select an installed singer for this group first".into())
+    }
+    fn curve_range(&self,t:usize,g:usize,p:&Parameter) -> (f64,f64) {
+        voices::curve_range(p,self.singer(t,g).ok(),self.voices.settings)
+    }
+    fn check_mode_write(&mut self,t:usize,g:usize,name:&str) -> Result<()> {
+        self.singer(t,g)?.check_mode(name)?;
+        self.written_modes.insert((t,g,name.to_owned()));
+        Ok(())
+    }
     fn edit(&mut self, t: usize, g: usize) -> Result<&mut Group> {
         let id = self.reference(t, g)?.group_id.clone();
         if self.touched.insert((t, g)) {
@@ -266,6 +268,10 @@ impl State {
         self.project.group_mut(&id).ok_or("Missing group".into())
     }
     pub fn validate(&mut self) -> Result<()> {
+        // setVoice can run after a curve edit in the same transaction.
+        for (t,g,name) in &self.written_modes {
+            self.singer(*t,*g)?.check_mode(name)?;
+        }
         for &(t, g) in &self.timing {
             let r = self.reference(t, g)?.clone();
             let group = self.project.group_mut(&r.group_id).ok_or("Missing group")?;
@@ -318,8 +324,9 @@ impl State {
                 self.output.push(s);
             }
             Context()=>return Ok(self.context.clone()),
-            Voices()=>return Ok(json!(self.voices)),
-            Parameters()=>return Ok(vocals::parameters()),
+            Voices()=>return Ok(json!(self.voices.entries)),
+            Parameters()=>return Ok(voices::parameters(None,self.voices.settings)),
+            Capabilities(t,g)=>return Ok(self.singer(t,g)?.capabilities(self.voices.settings)),
             Tracks()=>return Ok(json!(self.project.tracks.iter().enumerate().map(|(i,t)|json!({
                 "trackIndex":i+1,"name":t.name,"groupCount":1+t.groups.len(),
                 "kind":if t.is_instrument(){"instrument"}else if t.is_instrumental(){"audio"}else{"voice"},
@@ -373,12 +380,10 @@ impl State {
             }
             SetVoice(t,id,rev)=>{
                 self.track(t)?;
-                let i=self.voices.iter().position(|v|v["databaseId"]==id && v["revision"]==rev).ok_or("Voice or revision unavailable")?;
-                let name=self.voices[i]["name"].as_str().ok_or("Invalid voice")?;
-                let (revision,family)=self.singers[i];
+                let singer=self.voices.entries.iter().find(|v|v.database_id==id && v.revision.to_string()==rev).ok_or("Voice or revision unavailable")?;
                 let track=&mut self.project.tracks[t-1];
                 for r in std::iter::once(&mut track.main_ref).chain(&mut track.groups){
-                    crate::editor::write_singer(&mut r.database,Some((&id,name,revision,family)));
+                    crate::editor::write_singer(&mut r.database,Some((&id,&singer.name,singer.revision,singer.family)));
                 }
             }
             Info(t,g)=>{
@@ -427,7 +432,7 @@ impl State {
                 let p=parameter(key)?;
                 let empty=Automation::default();
                 let a=self.group(t,g)?.automation(&p).unwrap_or(&empty);
-                return Ok(json!({"mode":a.mode,"points":a.points,"range":p.range(),"default":p.default_value()}))
+                return Ok(json!({"mode":a.mode,"points":a.points,"range":self.curve_range(t,g,&p),"default":p.default_value()}))
             }
             Sample(t,g,key,x)=>{
                 time(x)?;
@@ -437,7 +442,11 @@ impl State {
             }
             SetCurve(t,g,key,points,mode)=>{
                 let p=parameter(key)?;
-                for &pt in &points {point(&p,pt)?;}
+                if matches!(p,Parameter::VocalMode(_)) && !points.is_empty() {
+                    self.check_mode_write(t,g,p.label())?;
+                }
+                let range=self.curve_range(t,g,&p);
+                for &pt in &points {point(range,pt)?;}
                 let r=self.reference(t,g)?;
                 let old=self.group(t,g)?.automation(&p).map(|a|a.points.as_slice()).unwrap_or_default();
                 self.progress.update(|v|v.curve(t,r,old,&points));
@@ -446,7 +455,9 @@ impl State {
                 a.validate()?;
             }
             AddPoint(t,g,key,x,y)=>{
-                let p=parameter(key)?;point(&p,(x,y))?;
+                let p=parameter(key)?;
+                if matches!(p,Parameter::VocalMode(_)) {self.check_mode_write(t,g,p.label())?;}
+                point(self.curve_range(t,g,&p),(x,y))?;
                 let r=self.reference(t,g)?;
                 self.progress.update(|v|v.local(t,r,x,x));
                 self.edit(t,g)?.automation_mut(&p).insert(x,y);

@@ -159,6 +159,10 @@ impl VoiceLibrary {
         self.catalog.as_deref()
     }
 
+    pub(crate) fn shared_catalog(&self) -> Option<std::sync::Arc<VoiceCatalog>> {
+        self.catalog.clone()
+    }
+
     pub fn is_scanning(&self) -> bool {
         self.scan.is_some()
     }
