@@ -66,7 +66,7 @@ pub(crate) fn show(app: &App, ui: &mut Ui) {
             bar.wheel(editor.horizontal_navigation, "Horizontal Navigation");
             bar.wheel(editor.horizontal_zoom, "Horizontal Zooming");
             bar.wheel(editor.vertical_navigation, "Vertical Navigation");
-            bar.hint(&["Drag (middle button)"], "Pan");
+            bar.hint(&["Drag (middle button)"], "Pan View");
         }
         if pan.is_some() {
             return;

@@ -5,7 +5,7 @@ use eframe::egui::Ui;
 pub(super) fn show(app: &mut App, ui: &mut Ui) {
     if super::search::include(ui, &[t("Synthesis Status"), t("Enable Synthesis Logging"),
         t("Open Log Folder"), t("Copy Visible Log"), t("Copy Pipeline Snapshot"),
-        t("Save Pipeline Snapshot..."), t("Full Pipeline Snapshot"), "RVP file association"]) {
+        t("Save Pipeline Snapshot..."), t("Full Pipeline Snapshot"), t("RVP file association")]) {
         crate::ui::pipeline_diagnostics::show(app, ui);
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         if let Some(Err(error)) = mewsynthvx::platform::file_association::status() {

@@ -34,7 +34,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
         }
     }
     if let Some(error) = app.synthesis.pipeline_diagnostics_error() {
-        ui.colored_label(Color32::LIGHT_RED, error);
+        ui.colored_label(Color32::LIGHT_RED, crate::i18n::message(&error));
     }
     let dropped = app.synthesis.pipeline_log_dropped_records();
     if dropped > 0 {
@@ -103,11 +103,11 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
     });
     if let Some(voices) = snapshot["voices"].as_array() {
         for voice in voices {
-            let name = voice["name"].as_str().unwrap_or("Voice");
+            let name = voice["name"].as_str().unwrap_or_else(|| crate::i18n::t("Voice"));
             let worker = &voice["worker"];
             ui.label(format!(
                 "{name} · {} · {:.1}s",
-                worker["phase"].as_str().unwrap_or("No worker"),
+                crate::i18n::t(worker["phase"].as_str().unwrap_or("No worker")),
                 worker["phase_seconds"].as_f64().unwrap_or(0.0)
             ));
             if let Some(groups) = worker["groups"].as_array() {
@@ -122,7 +122,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
                         format!(
                             "{} · {}",
                             group["owner"],
-                            detail["state"].as_str().unwrap_or("")
+                            crate::i18n::t(detail["state"].as_str().unwrap_or(""))
                         ),
                         |ui| {
                             if let Ok(text) = serde_json::to_string_pretty(detail) {

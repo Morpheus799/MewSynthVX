@@ -2,6 +2,27 @@ use crate::app::App;
 use eframe::egui::*;
 mod errors;
 
+// The runtime keeps diagnostic text in English. Localize the stage at paint
+// time so language changes take effect without touching a singer's name.
+fn progress_label(progress: &str) -> String {
+    if let Some((singer, group)) = progress.rsplit_once(" · Note group ")
+        && let Some((id, stage)) = group.split_once(" · ")
+        && id.parse::<u64>().is_ok()
+    {
+        let stage = crate::i18n::t(stage);
+        let detail = crate::lformat!("Note group {} · {stage}", id);
+        return format!("{singer} · {detail}");
+    }
+    crate::i18n::message(progress)
+}
+
+fn voice_error(error: &str) -> String {
+    if let Some((singer, reason)) = error.split_once('：') {
+        return format!("{singer}：{}", crate::i18n::message(reason));
+    }
+    crate::i18n::message(error)
+}
+
 pub fn status(app: &App) -> &'static str {
     if let Some(failure) = app.synthesis.failure_status() {
         return failure;
@@ -65,7 +86,7 @@ fn render_status_contents(app: &mut App, ui: &mut Ui) {
     if let Some(progress) = &app.synthesis.progress {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(crate::i18n::message(progress));
+            ui.label(progress_label(progress));
         });
     }
     let stats = app.synthesis.stats;
@@ -78,12 +99,13 @@ fn render_status_contents(app: &mut App, ui: &mut Ui) {
     if let Some(error) = &app.synthesis.error {
         ui.colored_label(
             Color32::from_rgb(218, 142, 126),
-            crate::i18n::message(error),
+            voice_error(error),
         );
     }
     if !app.synthesis.failures.is_empty() {
         ui.collapsing(crate::i18n::t("Error Details"), |ui| {
             for (owner, error) in &app.synthesis.failures {
+                let error = voice_error(error);
                 ui.label(crate::lformat!("Note group {}: {error}", owner.0));
             }
         });

@@ -5,6 +5,31 @@ use crate::{
 };
 use std::collections::HashMap;
 
+// Translate the approval dialog only. The bridge summary keeps its API keys,
+// and model-defined names, lyrics and other project text stay verbatim.
+fn field_label(key: &str) -> String {
+    if let Some(name) = key.strip_prefix("vocalModeParams.") {
+        return format!("{} · {name}", t("Vocal Mode"));
+    }
+    let label = match key {
+        "gainDecibel" => "Gain (dB)",
+        "pan" => "Pan",
+        "solo" => "Solo",
+        "mute" => "Mute",
+        "vocalModeInherited" => "Inherit track vocal modes",
+        _ => {
+            if let Some(spec) = crate::synthesis::parameters::VOICE_CONTROLS.iter().find(|s| s.key == key) {
+                spec.label
+            } else if let Some(parameter) = crate::model::Parameter::ALL.iter().find(|p| p.key() == key) {
+                return format!("{} ({key})", t(parameter.label()));
+            } else {
+                return key.to_owned();
+            }
+        }
+    };
+    format!("{} ({key})", t(label))
+}
+
 fn panel_changes(previous: Option<&Value>, current: Option<&Value>) -> Vec<(String, Value, Value)> {
     let mut changes = Vec::new();
     let mut compare = |key: String, a: Option<&Value>, b: Option<&Value>| {
@@ -54,7 +79,11 @@ fn label(n: &Note) -> String {
         n.onset,
         n.duration,
         n.pitch,
-        n.musical_type,
+        match n.musical_type.as_str() {
+            "singing" => t("Sing"),
+            "rap" => t("Rap"),
+            other => other,
+        },
         n.lyrics.chars().take(24).collect::<String>(),
         n.phonemes.chars().take(24).collect::<String>()
     )
@@ -147,7 +176,7 @@ pub(super) fn describe(before: &Project, state: &State) -> ScriptResult<(Value, 
                     if prev != track.mixer.get(key) {
                         preview.change(
                             "Track mixer",
-                            format!("#{ix} {key} {}", prev.unwrap_or(&Value::Null)),
+                            format!("#{ix} {} {}", field_label(key), prev.unwrap_or(&Value::Null)),
                             &track.mixer[key],
                         );
                     }
@@ -173,7 +202,7 @@ pub(super) fn describe(before: &Project, state: &State) -> ScriptResult<(Value, 
             .get(ti - 1)
             .and_then(|t| t.references().nth(gi - 1));
         let panel = panel_changes(
-            old_reference.and_then(|old|old.extra.get("voice")),
+            old_reference.and_then(|old| old.extra.get("voice")),
             r.extra.get("voice"),
         );
         if prev == Some(next) && panel.is_empty() {
@@ -188,8 +217,12 @@ pub(super) fn describe(before: &Project, state: &State) -> ScriptResult<(Value, 
             }
             for (key, old, new) in &panel {
                 preview.change(
-                    if key.starts_with("vocalMode") {"Vocal Mode"} else {"Parameters"},
-                    format!("#{ti} · G{gi} {key} = {old}"),
+                    if key.starts_with("vocalMode") {
+                        "Vocal Mode"
+                    } else {
+                        "Parameters"
+                    },
+                    format!("#{ti} · G{gi} {} = {old}", field_label(key)),
                     new,
                 );
             }
@@ -317,10 +350,21 @@ pub(super) fn describe(before: &Project, state: &State) -> ScriptResult<(Value, 
                         .map(|(x, y)| format!(" · {x} = {y}"))
                         .unwrap_or_default()
                 };
+                let interpolation = match a.mode.as_str() {
+                    "linear" => t("Linear interpolation"),
+                    "cosine" => t("Cosine interpolation"),
+                    "cubic" => t("Cubic spline interpolation"),
+                    other => other,
+                };
+                let parameter = if prefix.is_empty() {
+                    field_label(name)
+                } else {
+                    format!("{} · {name}", t("Vocal Mode"))
+                };
                 preview.change(
                     "Curve points",
-                    format!("{key} {prefix}{name} · {points}{}", point(prior)),
-                    format!("{} · {}{}", a.points.len(), a.mode, point(&a.points)),
+                    format!("{key} {parameter} · {points}{}", point(prior)),
+                    format!("{} · {}{}", a.points.len(), interpolation, point(&a.points)),
                 );
                 keys.push(
                     json!({"key":format!("{prefix}{name}"),"before":points,"after":a.points.len()}),

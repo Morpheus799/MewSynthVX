@@ -120,7 +120,7 @@ pub(super) fn show(bridge: &mut Bridge, preferences: &mut Preferences, ui: &mut 
                 }
             });
             if let Some(error) = bridge.failure().filter(|_| status == Status::Failed) {
-                ui.label(RichText::new(error).small());
+                ui.label(RichText::new(crate::i18n::message(error)).small());
             }
             ui.add_space(5.);
             copy_controls(ui, status, permission);
@@ -193,7 +193,7 @@ fn copy_controls(ui: &mut Ui, status: Status, permission: Permission) {
             }
             Err(error) => {
                 state.notice = None;
-                ui.colored_label(ui.visuals().error_fg_color, error);
+                ui.colored_label(ui.visuals().error_fg_color, crate::i18n::message(&error));
             }
         }
     }

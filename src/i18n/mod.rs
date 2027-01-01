@@ -40,6 +40,10 @@ pub fn message(text:&str)->String {
     if text.is_empty() {return String::new();}
     let exact=t(text);if exact!=text {return exact.into();}
     for source in catalogue().keys.keys().filter(|s|s.contains('{')) {
+        // A bus number must not consume unrelated "Output ..." diagnostics.
+        if source == "Output {}" && text.strip_prefix("Output ").is_none_or(|s|s.parse::<usize>().is_err()) {
+            continue;
+        }
         // Count templates must not consume unrelated diagnostics ending in the same word.
         if matches!(source.as_str(), "{} found" | "{} notes" | "{} tracks")
             && !text.split_whitespace().next().is_some_and(|value| value.parse::<usize>().is_ok())

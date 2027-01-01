@@ -65,7 +65,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
     let mut actions = actions(app);
     capture(app, ui, &mut state, &mut actions);
     if let Some(error) = &state.error {
-        ui.colored_label(Color32::LIGHT_RED, error);
+        ui.colored_label(Color32::LIGHT_RED, crate::i18n::message(error));
     }
     let query = state.search.to_lowercase();
     let mut category = "";
@@ -126,7 +126,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
     let mut heading = false;
     for (name, keys) in fixed {
         let name = crate::i18n::t(name);
-        let keys = crate::ui::chrome::shortcut_text(keys);
+        let keys = crate::ui::chrome::shortcut_text(crate::i18n::t(keys));
         if global
             && !super::search::include(
                 ui,

@@ -19,7 +19,7 @@ pub fn dialog(
             ui.heading(crate::i18n::t("Import MusicXML"));
             ui.label(source.file_name().unwrap_or_default().to_string_lossy());
             let rows = project.tracks.iter().map(|track| super::import_tracks::TrackRow {
-                label: format!("{} ({} notes)", track.name, track.main_group.notes.len()),
+                label: crate::lformat!("{} ({} notes)", track.name, track.main_group.notes.len()),
                 has_notes: !track.main_group.notes.is_empty(),
             }).collect::<Vec<_>>();
             let height = (ctx.content_rect().height() - 420.0).clamp(60.0, 280.0);

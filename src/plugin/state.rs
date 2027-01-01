@@ -110,12 +110,12 @@ impl PluginChannelLayout {
 
     pub fn output_slot_label(self, slot: usize) -> String {
         match self {
-            Self::MasterCombined => "Master".into(),
-            Self::MasterAspirationIsolated => "Master / Master Asp".into(),
-            Self::TrackCombined => format!("Output {}", slot.min(15) + 1),
+            Self::MasterCombined => crate::i18n::t("Master").into(),
+            Self::MasterAspirationIsolated => crate::i18n::t("Master / Master Asp").into(),
+            Self::TrackCombined => crate::lformat!("Output {}", slot.min(15) + 1),
             Self::TrackAspirationIsolated => {
                 let idx = slot.min(7) + 1;
-                format!("Output {idx} (+Asp)")
+                crate::lformat!("Output {idx} (+Asp)")
             }
         }
     }

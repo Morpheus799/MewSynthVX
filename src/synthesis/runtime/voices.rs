@@ -174,7 +174,7 @@ impl Runtime {
                 // Streaming synthesis alternates both stages for each chunk.
                 // Keep the normal status stable; diagnostics retain raw stages.
                 let display = match stage.as_str() {
-                    "Timbre" | "Vocoder" => crate::i18n::t("Rendering audio"),
+                    "Timbre" | "Vocoder" => "Rendering audio",
                     _ => stage.as_str(),
                 };
                 v.progress = Some(format!("Note group {} · {display}", owner.0));

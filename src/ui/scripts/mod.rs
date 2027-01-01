@@ -40,7 +40,7 @@ fn start(app:&mut App,state:&mut State,entry:&Entry,ctx:&Context){start_job(app,
 fn start_job(app:&mut App,state:&mut State,entry:&Entry,ctx:&Context,metadata:bool){
     if (entry.panel||metadata)&&state.running.iter().any(|r|r.entry.path==entry.path){return;}
     app.commit_lyric();if app.editor.is_editing(){return;}
-    if let Some(error)=&entry.error{app.error=Some(format!("{}\n{}",entry.name,error));return;}
+    if let Some(error)=&entry.error{app.error=Some(format!("{}\n{}",entry.name,crate::i18n::message(error)));return;}
     let result=(||->Result<Running,String>{
         let context=context::snapshot(app)?;let baseline=context["project"].clone();let signature=context::selection(app).to_string();
         let ctx=ctx.clone();let wake=move||ctx.request_repaint();
@@ -83,7 +83,7 @@ pub fn poll(app:&mut App,ctx:&Context){
                 },
                 Ok(Event::Finished(result))=>{
                     if running.metadata{running.entry.error=result.err();if !running.entry.error.as_deref().is_some_and(|e|e=="Script has no name"||e.contains("Required Lua entry point is missing")||e.contains("getClientInfo is not defined")){state.entries.push(running.entry.clone());}}
-                    else if let Err(e)=result{app.error=Some(format!("{}\n{}",running.entry.name,e));}finished=true;break;
+                    else if let Err(e)=result{app.error=Some(format!("{}\n{}",running.entry.name,crate::i18n::message(&e)));}finished=true;break;
                 },
                 Err(_)=>break,
             }
@@ -119,7 +119,8 @@ fn entry_button(ui:&mut Ui,state:&State,entry:&Entry,bindings:&super::shortcuts:
     {
         button = button.shortcut_text(binding.label());
     }
-    ui.add_enabled(!running,button).on_hover_text(entry.error.as_deref().unwrap_or_else(||entry.path.to_str().unwrap_or(""))).clicked()
+    let tip=entry.error.as_deref().map(crate::i18n::message).unwrap_or_else(||entry.path.display().to_string());
+    ui.add_enabled(!running,button).on_hover_text(tip).clicked()
 }
 pub fn menu(app:&mut App,ui:&mut Ui){
     let mut state=std::mem::take(&mut app.scripts);

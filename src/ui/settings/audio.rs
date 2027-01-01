@@ -92,7 +92,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
             .unwrap_or_default();
         row(ui, crate::i18n::t("DAW Host"), |ui| {
             let host_text = if caps.host_name.is_empty() {
-                "VST3 Host".to_owned()
+                crate::i18n::t("VST3 Host").to_owned()
             } else {
                 caps.host_name.clone()
             };
@@ -103,11 +103,11 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
         row(ui, crate::i18n::t("Channel Layout"), |ui| {
             crate::ui::theme::dropdown("plugin-channel-layout")
                 .width(ui.available_width())
-                .selected_text(chosen_layout.label())
+                .selected_text(crate::i18n::t(chosen_layout.label()))
                 .show_ui(ui, |ui| {
                     for layout in crate::plugin::PluginChannelLayout::ALL {
-                        ui.selectable_value(&mut chosen_layout, layout, layout.label())
-                            .on_hover_text(layout.description());
+                        ui.selectable_value(&mut chosen_layout, layout, crate::i18n::t(layout.label()))
+                            .on_hover_text(crate::i18n::t(layout.description()));
                     }
                 });
         });
@@ -231,6 +231,14 @@ fn midi_input(app: &mut App, ui: &mut Ui) {
     }
     devices.last_frame = frame;
     let is_plugin = app.host.is_plugin();
+    // The virtual port has a stable identifier. Hardware names come from the driver.
+    let port_label = |name: &str| {
+        if is_plugin && name == crate::plugin::VIRTUAL_MIDI_PORT {
+            crate::i18n::t(crate::plugin::VIRTUAL_MIDI_PORT).to_owned()
+        } else {
+            name.to_owned()
+        }
+    };
     let before = app.preferences.active_midi_input(is_plugin).to_owned();
     let mut chosen = before.clone();
     row(ui, crate::i18n::t("MIDI Input Device"), |ui| {
@@ -238,9 +246,9 @@ fn midi_input(app: &mut App, ui: &mut Ui) {
         let selected = if before.is_empty() {
             crate::i18n::t("Off").to_owned()
         } else if ports.is_some_and(|ports| ports.contains(&before)) {
-            before.clone()
+            port_label(&before)
         } else {
-            format!("{before} (not connected)")
+            crate::lformat!("{before} (not connected)")
         };
         crate::ui::theme::dropdown("settings-midi-input")
             .width(ui.available_width()).truncate()
@@ -253,7 +261,7 @@ fn midi_input(app: &mut App, ui: &mut Ui) {
                 );
                 if let Some(ports) = ports {
                     for port in ports {
-                        ui.selectable_value(&mut chosen, port.clone(), port);
+                        ui.selectable_value(&mut chosen, port.clone(), port_label(port));
                     }
                 }
             });
@@ -268,10 +276,10 @@ fn midi_input(app: &mut App, ui: &mut Ui) {
         devices.error = app.synthesis.set_midi_input(&active).err();
     }
     if let Some(Err(error)) = &devices.ports {
-        ui.colored_label(crate::ui::theme::MUTED(), error);
+        ui.colored_label(crate::ui::theme::MUTED(), crate::i18n::message(error));
     }
     if let Some(error) = &devices.error {
-        ui.colored_label(crate::ui::theme::MUTED(), error);
+        ui.colored_label(crate::ui::theme::MUTED(), crate::i18n::message(error));
     }
     ui.ctx().data_mut(|data| data.insert_temp(id, devices));
 }

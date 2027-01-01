@@ -15,7 +15,7 @@ impl App {
         let Some(path) = rfd::FileDialog::new()
             .set_title(crate::i18n::t("Export as Midi..."))
             .set_file_name(format!("{default_name}.mid"))
-            .add_filter("MIDI (*.mid)", &["mid", "midi"])
+            .add_filter(crate::i18n::t("MIDI (*.mid)"), &["mid", "midi"])
             .save_file()
         else {
             return;
@@ -59,7 +59,7 @@ impl App {
         let Some(path) = rfd::FileDialog::new()
             .set_title(crate::i18n::t("Export current group as UST..."))
             .set_file_name(format!("{default_name}.ust"))
-            .add_filter("UTAU Sequence Text (*.ust)", &["ust"])
+            .add_filter(crate::i18n::t("UTAU Sequence Text (*.ust)"), &["ust"])
             .save_file()
         else {
             return;

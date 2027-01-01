@@ -4,7 +4,7 @@ use eframe::egui::Ui;
 pub(super) fn copy_button(app: &App, ui: &mut Ui) {
     let mut errors = Vec::new();
     if let Some(error) = &app.synthesis.error {
-        errors.push(crate::i18n::message(error));
+        errors.push(super::voice_error(error));
     }
     if let Some(error) = app.synthesis.project_error() {
         errors.push(crate::i18n::message(error));
@@ -13,6 +13,7 @@ pub(super) fn copy_button(app: &App, ui: &mut Ui) {
         errors.push(crate::lformat!("Playback device: {error}"));
     }
     for (owner, error) in &app.synthesis.failures {
+        let error = super::voice_error(error);
         errors.push(crate::lformat!("Note group {}: {error}", owner.0));
     }
     for reference in app.editor.current_track().references() {

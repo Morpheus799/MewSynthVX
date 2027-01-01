@@ -15,6 +15,8 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
     let modified = preset != Some(app.preferences.theme);
     ui.horizontal(|ui| {
         let name = &app.preferences.theme_preset;
+        let name = super::library::builtin(name)
+            .map_or(name.as_str(), |preset| crate::i18n::t(&preset.name));
         let status = if preset.is_none() {
             crate::lformat!("Editing “{}” (unsaved)", name)
         } else if modified {

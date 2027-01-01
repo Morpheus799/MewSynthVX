@@ -54,7 +54,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
                     Some(texture) => Thumbnail::Image(texture),
                     None => Thumbnail::Painted(builtin.palette),
                 };
-                let response = card(ui, cell(index), &builtin.name, &selected, thumbnail);
+                let response = card(ui, cell(index), &builtin.name, crate::i18n::t(&builtin.name), &selected, thumbnail);
                 if response.clicked() {
                     action = Some(Action::Apply { name: builtin.name.clone(), palette: builtin.palette, custom: false });
                 }
@@ -68,7 +68,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui) {
                     None => Thumbnail::Painted(entry.custom.theme.palette),
                 };
                 let theme = &entry.custom.theme;
-                let response = card(ui, cell(library::builtins().len() + offset), &theme.name, &selected, thumbnail);
+                let response = card(ui, cell(library::builtins().len() + offset), &theme.name, &theme.name, &selected, thumbnail);
                 if response.clicked() {
                     action = Some(Action::Apply { name: theme.name.clone(), palette: theme.palette, custom: true });
                 }
@@ -100,7 +100,7 @@ enum Thumbnail {
     Image(TextureId),
 }
 
-fn card(ui: &mut Ui, rect: Rect, name: &str, selected: &str, thumbnail: Thumbnail) -> Response {
+fn card(ui: &mut Ui, rect: Rect, name: &str, display_name: &str, selected: &str, thumbnail: Thumbnail) -> Response {
     let response = ui.interact(rect, ui.id().with(("theme-card", name)), Sense::click());
     let is_selected = name.eq_ignore_ascii_case(selected);
     let image = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() - LABEL_HEIGHT));
@@ -122,7 +122,7 @@ fn card(ui: &mut Ui, rect: Rect, name: &str, selected: &str, thumbnail: Thumbnai
     painter.rect_stroke(image, 2, border, StrokeKind::Outside);
     let label = Rect::from_min_max(pos2(rect.left(), image.bottom()), rect.max);
     let galley = painter.layout(
-        name.to_owned(),
+        display_name.to_owned(),
         FontId::proportional(12.5),
         if is_selected { TEXT() } else { MUTED() },
         label.width(),
@@ -132,7 +132,7 @@ fn card(ui: &mut Ui, rect: Rect, name: &str, selected: &str, thumbnail: Thumbnai
         galley,
         TEXT(),
     );
-    response.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, is_selected, name));
+    response.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, is_selected, display_name));
     response.on_hover_cursor(CursorIcon::PointingHand)
 }
 
