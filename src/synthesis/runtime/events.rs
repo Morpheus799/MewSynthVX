@@ -1,23 +1,45 @@
 use super::worker::Event;
 use eframe::egui;
-use std::{sync::{Arc, atomic::{AtomicBool, Ordering}, mpsc::{SendError, Sender}}, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{SendError, Sender},
+    },
+    time::Duration,
+};
 
 #[derive(Clone)]
 pub(super) struct RenderWake {
     repaint: egui::Context,
     pending: Arc<AtomicBool>,
+    pub(super) publication: u64,
+    pub(super) audio: u64,
 }
 
 impl RenderWake {
     pub fn new(repaint: egui::Context) -> Self {
-        Self { repaint, pending: Arc::new(AtomicBool::new(false)) }
+        Self {
+            repaint,
+            pending: Arc::new(AtomicBool::new(false)),
+            publication: Self::next_generation(),
+            audio: Self::next_generation(),
+        }
     }
 
-    pub fn begin_poll(&self) { self.pending.store(false, Ordering::Release); }
+    pub fn next_generation() -> u64 {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    }
+
+    pub fn begin_poll(&self) {
+        self.pending.store(false, Ordering::Release);
+    }
 
     pub fn request(&self) {
         if !self.pending.swap(true, Ordering::AcqRel) {
-            self.repaint.request_repaint_after_for(Duration::from_millis(33), egui::ViewportId::ROOT);
+            self.repaint
+                .request_repaint_after_for(Duration::from_millis(33), egui::ViewportId::ROOT);
         }
     }
 }
@@ -30,8 +52,16 @@ pub(super) struct Events {
 }
 
 impl Events {
-    pub fn new(sender: Sender<Event>, wake: RenderWake, diagnostics: super::worker::diagnostics::Diagnostics) -> Self {
-        Self { sender, wake, diagnostics }
+    pub fn new(
+        sender: Sender<Event>,
+        wake: RenderWake,
+        diagnostics: super::worker::diagnostics::Diagnostics,
+    ) -> Self {
+        Self {
+            sender,
+            wake,
+            diagnostics,
+        }
     }
 
     pub fn send(&self, event: Event) -> Result<(), SendError<Event>> {
@@ -40,10 +70,16 @@ impl Events {
         {
             return Ok(());
         }
-        let urgent = matches!(&event, Event::Voice { .. } | Event::Ready | Event::Error { .. });
+        let urgent = matches!(
+            &event,
+            Event::Voice { .. } | Event::Ready | Event::Error { .. }
+        );
         self.sender.send(event)?;
-        if urgent { self.wake.repaint.request_repaint_of(egui::ViewportId::ROOT); }
-        else { self.wake.request(); }
+        if urgent {
+            self.wake.repaint.request_repaint_of(egui::ViewportId::ROOT);
+        } else {
+            self.wake.request();
+        }
         Ok(())
     }
 }

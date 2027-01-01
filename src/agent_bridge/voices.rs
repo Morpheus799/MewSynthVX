@@ -146,7 +146,7 @@ impl Singer {
     }
 }
 
-fn unsupported(
+pub(super) fn unsupported(
     p: &Parameter,
     family: VoiceFamily,
     settings: ExperimentalSettings,

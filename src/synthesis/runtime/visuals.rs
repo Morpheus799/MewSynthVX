@@ -13,6 +13,9 @@ fn current_input(
 }
 
 impl Runtime {
+    pub(crate) fn publication_generation(&self) -> String {
+        format!("{}-{}", self.request_serial, self.render_wake.publication)
+    }
     pub(super) fn sync_visuals(&mut self) {
         let plan = self.planner.plan();
         let assigned = |owner: OwnerId| {
@@ -57,6 +60,7 @@ impl Runtime {
                 .get(&owner)
                 .is_some_and(|r| current_input(&r.input, &snapshot.input))
         {
+            self.render_wake.publication = super::events::RenderWake::next_generation();
             self.phonemes.insert(owner, snapshot);
         }
     }
@@ -76,6 +80,7 @@ impl Runtime {
                 .get(&owner)
                 .is_some_and(|request| current_input(&request.input, &patch.input))
             {
+                self.render_wake.publication = super::events::RenderWake::next_generation();
                 self.visuals.entry(owner).or_default().apply(patch, now);
             }
         }
@@ -102,6 +107,7 @@ impl Runtime {
                         phones: snapshot.data.phonemes.clone(),
                     },
                 );
+                self.render_wake.publication = super::events::RenderWake::next_generation();
                 self.visuals.entry(owner).or_default().complete(snapshot);
             }
         }

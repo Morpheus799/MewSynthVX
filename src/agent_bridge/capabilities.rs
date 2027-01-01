@@ -148,18 +148,54 @@ const ACTIONS: &[Action] = &[
     ),
     action(
         "query",
+        "get_curve",
+        "Read local automation points in a 1-based half-open bar window or absolute seconds. Pagination excludes neighbors. Use revision for subsequent pages.",
+        &["trackIndex", "groupIndex", "key"],
+        &[
+            "start",
+            "limit",
+            "includeNeighbors",
+            "startBar",
+            "endBar",
+            "startSeconds",
+            "endSeconds",
+            "revision",
+        ],
+        &[],
+    ),
+    action(
+        "query",
         "get_rendered_vocal_pitch",
-        "Current vocal pitch frames in MIDI semitones and absolute seconds.",
+        "Current vocal pitch frames in MIDI semitones and absolute seconds. Filter before paging using half-open bars or seconds.",
         GROUP,
-        PAGE,
+        &[
+            "start",
+            "limit",
+            "startBar",
+            "endBar",
+            "startSeconds",
+            "endSeconds",
+            "revision",
+            "generation",
+        ],
         &[],
     ),
     action(
         "query",
         "get_rendered_phonemes",
-        "Current phonemes and timing in absolute seconds.",
+        "Current phonemes and timing in absolute seconds. Filter by noteId and/or half-open bars or seconds.",
         GROUP,
-        PAGE,
+        &[
+            "start",
+            "limit",
+            "startBar",
+            "endBar",
+            "startSeconds",
+            "endSeconds",
+            "revision",
+            "generation",
+            "noteId",
+        ],
         &[],
     ),
     action(
@@ -281,13 +317,21 @@ enum Field {
     Choice(&'static [&'static str]),
     Code,
     Seconds,
-    Integer(u64, u64),
+    Integer(i64, i64),
     Number(f64, f64),
     Text(usize, usize),
     Bool,
 }
-fn field(name: &str) -> Field {
+fn field(action: &str, name: &str) -> Field {
     match name {
+        "limit" if action == "get_curve" => Field::Integer(1, 4096),
+        "includeNeighbors" => Field::Bool,
+        "key" => Field::Text(1, 138),
+        "noteId" => Field::Text(1, 20),
+        "generation" => Field::Text(1, 64),
+        "previewToken" => Field::Text(36, 36),
+        "waitMs" => Field::Integer(0, 30000),
+        "mode" if action == "preview_render_audio_range" => Field::Choice(&["dry", "vocal"]),
         "mode" => Field::Choice(&["vocal", "dry", "mix", "instrument"]),
         "delivery" => Field::Choice(&["file", "audio"]),
         "format" => Field::Choice(&["wav"]),
@@ -304,7 +348,7 @@ fn field(name: &str) -> Field {
         "lyrics" => Field::Text(0, 256),
         "name" => Field::Text(1, 128),
         "mute" | "solo" => Field::Bool,
-        _ => Field::Integer(1, i32::MAX as u64),
+        _ => Field::Integer(1, i32::MAX.into()),
     }
 }
 impl Field {
@@ -328,7 +372,7 @@ impl Field {
             Self::Code => v.as_str().is_some_and(|s| {
                 !s.trim().is_empty() && s.len() <= CODE_LIMIT && !s.contains('\0')
             }),
-            Self::Integer(lo, hi) => v.as_u64().is_some_and(|n| (lo..=hi).contains(&n)),
+            Self::Integer(lo, hi) => v.as_i64().is_some_and(|n| (lo..=hi).contains(&n)),
             Self::Number(lo, hi) => v.as_f64().is_some_and(|n| (lo..=hi).contains(&n)),
             Self::Text(lo, hi) => v.as_str().is_some_and(|s| {
                 (lo..=hi).contains(&s.chars().count()) && !s.chars().any(char::is_control)
@@ -344,9 +388,11 @@ impl Action {
 }
 pub fn manifest() -> Value {
     Value::Array(ACTIONS.iter().map(|a|{
-        let props:Map<_,_>=a.required.iter().chain(a.optional).map(|&k|(k.into(),field(k).schema())).collect();
-        json!({"kind":a.kind,"action":a.name,"description":a.description,"writes":a.kind=="command","contextFor":a.context_for,
-            "schema":{"type":"object","properties":props,"required":a.required,"additionalProperties":false,"minProperties":a.minimum()}})
+        let props:Map<_,_>=a.required.iter().chain(a.optional).map(|&k|(k.into(),field(a.name,k).schema())).collect();
+        let mut item=json!({"kind":a.kind,"action":a.name,"description":a.description,"writes":a.kind=="command","contextFor":a.context_for,
+            "schema":{"type":"object","properties":props,"required":a.required,"additionalProperties":false,"minProperties":a.minimum()}});
+        if a.optional.contains(&"previewToken") { item["schema"]["oneOf"]=json!([{"required":["code"]},{"required":["previewToken"]}]); }
+        item
     }).collect())
 }
 pub fn validate(q: &Request) -> Result<()> {
@@ -355,11 +401,13 @@ pub fn validate(q: &Request) -> Result<()> {
         .find(|a| a.kind == q.kind && a.name == q.action)
         .ok_or(Failure("UNSUPPORTED_ACTION", "Unknown bridge action"))?;
     let args = q.args.as_object().ok_or(INVALID)?;
-    if args.len() < a.minimum()
+    if (a.optional.contains(&"previewToken")
+        && args.contains_key("code") == args.contains_key("previewToken"))
+        || args.len() < a.minimum()
         || a.required.iter().any(|&k| !args.contains_key(k))
         || args.iter().any(|(k, v)| {
             !(a.required.contains(&k.as_str()) || a.optional.contains(&k.as_str()))
-                || !field(k).accepts(v)
+                || !field(a.name, k).accepts(v)
         })
     {
         return Err(INVALID);

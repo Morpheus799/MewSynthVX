@@ -1,6 +1,6 @@
 //! Synchronous JS runs on a worker with a disposable project. Only the editor
 //! thread can commit its checked result, including after an approval dialog.
-mod api;
+pub(super) mod api;
 mod summary;
 
 use super::{actions::vocals, *};

@@ -22,6 +22,23 @@ pub(super) fn rendered(q: &Request, p: &Project, t: &Track, s: &Runtime) -> Resu
     }
     let (r, g) = group(p, t, index(q, "groupIndex"))?;
     let owner = OwnerId::new(r.id);
+    let window = curves::window(&q.args, p, r)?.map(|w| w.seconds);
+    let generation = s.publication_generation();
+    if q.args["generation"]
+        .as_str()
+        .is_some_and(|v| v != generation)
+    {
+        return Err(Failure(
+            "STALE_GENERATION",
+            "Rendered data changed. Restart pagination.",
+        ));
+    }
+    let note = q.args["noteId"]
+        .as_str()
+        .map(str::parse::<u64>)
+        .transpose()
+        .map_err(|_| INVALID)?;
+    let mut published = false;
     let mut rows = Vec::new();
     let mut total = 0;
     let wanted = page(q, usize::MAX);
@@ -30,7 +47,15 @@ pub(super) fn rendered(q: &Request, p: &Project, t: &Track, s: &Runtime) -> Resu
             .phonemes(owner)
             .filter(|x| x.input.matches_project(p, t, r, g))
         {
+            published = true;
             for phone in snapshot.phones.0.iter() {
+                if note.is_some_and(|id| phone.source.is_none_or(|v| v.note_id != id))
+                    || window.as_ref().is_some_and(|w| {
+                        w.is_empty() || phone.end_seconds <= w.start || phone.start_seconds >= w.end
+                    })
+                {
+                    continue;
+                }
                 if wanted.contains(&total) {
                     rows.push(json!({"noteId":phone.source.map(|x|x.note_id.to_string()),"phoneIndex":phone.source.map(|x|x.phone_index+1),
                         "symbol":bounded(&phone.token),"language":bounded(&phone.language),
@@ -52,13 +77,19 @@ pub(super) fn rendered(q: &Request, p: &Project, t: &Track, s: &Runtime) -> Resu
             if pitch.frame_seconds <= 0.0 {
                 continue;
             }
-            let frame = |position| {
-                (((p.time.seconds_at(position) - pitch.start_seconds) / pitch.frame_seconds).ceil()
-                    as usize)
+            published = true;
+            let frame = |seconds: f64| {
+                (((seconds - pitch.start_seconds) / pitch.frame_seconds).ceil() as usize)
                     .min(pitch.values.len())
             };
-            let start = frame(piece.range.start);
-            let count = frame(piece.range.end).saturating_sub(start);
+            let mut a = p.time.seconds_at(piece.range.start);
+            let mut b = p.time.seconds_at(piece.range.end);
+            if let Some(w) = &window {
+                a = a.max(w.start);
+                b = b.min(w.end);
+            }
+            let start = frame(a);
+            let count = frame(b).saturating_sub(start);
             for offset in
                 wanted.start.saturating_sub(total)..wanted.end.saturating_sub(total).min(count)
             {
@@ -70,5 +101,8 @@ pub(super) fn rendered(q: &Request, p: &Project, t: &Track, s: &Runtime) -> Resu
         }
         "frames"
     };
-    Ok(json!({"available":total>0,"busy":s.is_busy(),"total":total,(key):rows}))
+    Ok(
+        json!({"available":total>0,"published":published,"generation":generation,"busy":s.is_busy(),
+        "total":total,"returned":rows.len(),"nextStart":(wanted.end<total).then_some(wanted.end+1),(key):rows}),
+    )
 }

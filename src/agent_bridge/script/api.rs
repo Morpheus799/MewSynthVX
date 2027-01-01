@@ -186,7 +186,7 @@ fn patch(n: &mut Note, mut fields: Extra) -> Result<()> {
     )?;
     Ok(())
 }
-fn parameter(key: String) -> Result<Parameter> {
+pub(in crate::agent_bridge) fn parameter(key: String) -> Result<Parameter> {
     if let Some(name) = key.strip_prefix("vocalMode_") {
         text(name, 128)?;
         check(!name.trim().is_empty(), "Missing vocal mode name")?;

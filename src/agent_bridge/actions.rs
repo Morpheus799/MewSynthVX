@@ -1,4 +1,5 @@
 mod insights;
+mod curves;
 pub(super) mod vocals;
 
 use super::{EXPIRED, Failure, INVALID, MISSING, Permission, Request, Result, capabilities};
@@ -87,6 +88,12 @@ pub(super) fn target(q: &Request, e: &Editor) -> Result<Option<String>> {
 }
 fn read(q: &Request, e: &Editor, s: &Runtime) -> Result<Value> {
     let p = &e.project;
+    if q.args["revision"].as_str().is_some_and(|rev|rev!=revision(e)) {
+        return Err(super::STALE);
+    }
+    if matches!(q.action.as_str(),"get_curve"|"get_rendered_phonemes"|"get_rendered_vocal_pitch") && e.is_editing() {
+        return Err(super::BUSY);
+    }
     match q.action.as_str() {
         "get_editor_context" => return Ok(vocals::context(e)),
         "list_voices" => {
@@ -123,6 +130,7 @@ fn read(q: &Request, e: &Editor, s: &Runtime) -> Result<Value> {
     let ti = index(q, "trackIndex");
     let t = p.tracks.get(ti).ok_or(MISSING)?;
     Ok(match q.action.as_str() {
+        "get_curve" => curves::read_curve(q,p,t,s)?,
         "get_parameters" | "get_voice_controls" => {
             if t.is_instrument() || t.is_instrumental() {
                 return Err(Failure("WRONG_TRACK_TYPE", "Vocal track required"));
