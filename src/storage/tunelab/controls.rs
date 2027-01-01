@@ -90,7 +90,9 @@ pub(super) fn read_curves(part: &Value, group: &mut Group) -> Result<()> {
                 return Err("Odd TuneLab pitch curve".into());
             }
             let points = values
-                .as_chunks::<2>().0.iter()
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|p| {
                     Ok((
                         clock(p[0].as_f64().ok_or("Invalid pitch time")?)?,
@@ -136,8 +138,8 @@ pub(super) fn read_curves(part: &Value, group: &mut Group) -> Result<()> {
             curve
                 .extra
                 .insert("rynthvTuneLabAutomation".into(), json!(key));
-            if native.starts_with("vocalMode_") {
-                group.vocal_modes.insert(native, curve);
+            if let Some(name) = native.strip_prefix("vocalMode_") {
+                group.vocal_modes.insert(name.to_owned(), curve);
             } else {
                 group.parameters.insert(native, curve);
             }
@@ -197,31 +199,59 @@ pub(super) fn write_curves(group: &Group, part: &mut Value) {
     if !part["automations"].is_object() {
         part["automations"] = json!({});
     }
-    for (native, curve) in group.parameters.iter().chain(&group.vocal_modes) {
+    // Remove stale style offsets retained in the source part after the user
+    // clears a curve. Keep unknown automation types and their metadata.
+    let mut previous = std::collections::BTreeMap::new();
+    part["automations"]
+        .as_object_mut()
+        .unwrap()
+        .retain(|key, value| {
+            if key.starts_with("style:") {
+                previous.insert(key.clone(), value.take());
+                false
+            } else {
+                true
+            }
+        });
+    let curves = group
+        .parameters
+        .iter()
+        .map(|(key, curve)| (key, curve, false))
+        .chain(
+            group
+                .vocal_modes
+                .iter()
+                .map(|(name, curve)| (name, curve, true)),
+        );
+    for (native, curve, is_mode) in curves {
         if curve.points.is_empty() {
             continue;
         }
-        let key = curve
-            .extra
-            .get("rynthvTuneLabAutomation")
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-            .unwrap_or_else(|| match native.as_str() {
-                "pitchDelta" => "PitchDeviation".into(),
-                "vibratoEnv" => "VibratoEnvelope".into(),
-                "toneShift" => "tone_shift".into(),
-                "mouthOpening" => "mouth_opening".into(),
-                s if s.starts_with("vocalMode_") => format!("style:{}", &s[10..]),
-                s if s.starts_with("vocalModeComponent_") => s[19..]
-                    .split_once(':')
-                    .map(|(lane, name)| format!("style:{name}:{lane}"))
-                    .unwrap_or_else(|| s.into()),
-                s => s.into(),
-            });
+        let key = if is_mode {
+            format!("style:{native}")
+        } else {
+            curve
+                .extra
+                .get("rynthvTuneLabAutomation")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .unwrap_or_else(|| match native.as_str() {
+                    "pitchDelta" => "PitchDeviation".into(),
+                    "vibratoEnv" => "VibratoEnvelope".into(),
+                    "toneShift" => "tone_shift".into(),
+                    "mouthOpening" => "mouth_opening".into(),
+                    s if s.starts_with("vocalMode_") => format!("style:{}", &s[10..]),
+                    s if s.starts_with("vocalModeComponent_") => s["vocalModeComponent_".len()..]
+                        .split_once(':')
+                        .map(|(lane, name)| format!("style:{name}:{lane}"))
+                        .unwrap_or_else(|| s.into()),
+                    s => s.into(),
+                })
+        };
         let Some((_, scale)) = curve_key(&key) else {
             continue;
         };
-        let mut value = object(&part["automations"][&key]);
+        let mut value = object(previous.get(&key).unwrap_or(&part["automations"][&key]));
         if value.get("default").is_none() {
             value["default"] = json!(if native == "vibratoEnv" { 1. } else { 0. });
         }

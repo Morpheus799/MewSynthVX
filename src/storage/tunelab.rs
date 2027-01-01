@@ -6,6 +6,27 @@ use crate::model::*;
 use serde_json::{Value, json};
 type Result<T> = std::result::Result<T, String>;
 const SOURCE: &str = "rynthvTuneLab";
+/// Older imports stored the external prefix in the native mode map. Only
+/// repair keys with matching TuneLab provenance, never overwrite user edits.
+pub(super) fn normalize_mode_keys(group: &mut Group) {
+    let legacy: Vec<_> = group
+        .vocal_modes
+        .iter()
+        .filter_map(|(key, curve)| {
+            let name = key.strip_prefix("vocalMode_")?;
+            let source = curve.extra.get("rynthvTuneLabAutomation")?.as_str()?;
+            (source.strip_prefix("style:") == Some(name)
+                && !name.trim().is_empty()
+                && !group.vocal_modes.contains_key(name))
+            .then(|| (key.clone(), name.to_owned()))
+        })
+        .collect();
+    for (key, name) in legacy {
+        if let Some(curve) = group.vocal_modes.remove(&key) {
+            group.vocal_modes.insert(name, curve);
+        }
+    }
+}
 const SCALE: f64 = QUARTER as f64 / 480.0;
 fn number(v: &Value, key: &str, default: f64) -> Result<f64> {
     match v.get(key) {

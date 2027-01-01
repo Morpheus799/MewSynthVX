@@ -3,10 +3,10 @@ use super::selection::Owner;
 use serde_json::{Value,json};
 use std::collections::{BTreeMap,BTreeSet};
 pub(super) fn key(parameter:&Parameter)->String{
-    if let Parameter::VocalMode(name)=parameter{format!("vocalMode_{name}")}else{parameter.key().into()}
+    if matches!(parameter, Parameter::VocalMode(_)) {format!("vocalMode_{}",parameter.label())}else{parameter.key().into()}
 }
 fn parameter(key:&str)->Option<Parameter>{
-    Parameter::ALL.into_iter().find(|p|p.key()==key).or_else(||key.strip_prefix("vocalMode_").map(|n|Parameter::VocalMode(n.into())))
+    Parameter::ALL.into_iter().find(|p|p.key()==key).or_else(||key.starts_with("vocalMode_").then(||Parameter::VocalMode(key.into())))
 }
 pub fn script_points(app:&App)->Value{
     let mut result=serde_json::Map::new();
