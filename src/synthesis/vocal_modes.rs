@@ -205,7 +205,7 @@ impl VocalModeCoefficients {
     }
 }
 
-pub(crate) fn shape_sv1_weights(weights: &mut [f32]) {
+pub(crate) fn shape_sv1_weights(weights: &mut [f32]) -> f32 {
     let mut sum = 0.0_f32;
     for value in weights.iter_mut() {
         let mut shaped = value.max(0.0);
@@ -220,6 +220,9 @@ pub(crate) fn shape_sv1_weights(weights: &mut [f32]) {
         for value in weights.iter_mut() {
             *value *= scale;
         }
+        scale
+    } else {
+        1.0
     }
 }
 

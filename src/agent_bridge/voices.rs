@@ -116,6 +116,7 @@ impl Singer {
                 "min":limit.map(|l| -l),"max":limit})
         });
         json!({"voice":self,"parameters":parameters(Some(self),settings),
+            "sv1StaticShaping":(self.family==VoiceFamily::Sv1).then_some("Native SV1 uses timbre. Pitch and pronunciation are diagnostic projections for imported controls. Each lane floors at zero, softens above 145%, then scales by 1/max(1,sum(min(weight,1))). Add automation before per-frame shaping."),
             "voiceParameters":controls,
             "vocalModeRange":settings.style_range(),"vocalModeOffsetRange":settings.style_offset_range(),
             "independentModeComponents":self.family==VoiceFamily::Sv2})
