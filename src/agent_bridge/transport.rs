@@ -62,7 +62,7 @@ impl Host {
         let token = Uuid::new_v4().to_string();
         let stop = Arc::new(AtomicBool::new(false));
         let cancel = stop.clone();
-        let (send, calls) = mpsc::sync_channel(1);
+        let (send, calls) = mpsc::sync_channel(16);
         let descriptor = root.join("host.json");
         let announcement = json!({"protocolVersion":3,"host":"MewSynthVX","sessionId":session,
             "product":"MewSynthVX","appVersion":crate::VERSION_NAME,"versionNumber":crate::VERSION_NUMBER,"permission":permission,
@@ -185,6 +185,24 @@ fn read(path: &Path) -> Option<Request> {
     }
     serde_json::from_slice(&data).ok()
 }
+struct Reply {
+    id: String,
+    rx: mpsc::Receiver<Value>,
+    cancel: Arc<AtomicBool>,
+}
+
+fn respond(path: &Path, id: &str, session: &str, value: &Value) {
+    if publish(path, value).is_err() {
+        let _ = publish(
+            path,
+            &error(
+                id,
+                session,
+                Failure("RESPONSE_LIMIT", "Cannot publish bridge response"),
+            ),
+        );
+    }
+}
 fn service(
     root: &Path,
     session: &str,
@@ -197,7 +215,52 @@ fn service(
     let responses = root.join("responses");
     let mut seen = HashMap::<String, u64>::new();
     let mut sweep = None::<Instant>;
-    while !stop.load(Ordering::Acquire) {
+    let mut pending = Vec::<Reply>::new();
+    let mut repaint = Instant::now();
+    loop {
+        if stop.load(Ordering::Acquire) {
+            // Session rotation rejects pending approvals before dropping the host.
+            // Drain those rejections, never an old session's successful payload.
+            for reply in pending.drain(..) {
+                reply.cancel.store(true, Ordering::Release);
+                let value = reply
+                    .rx
+                    .try_recv()
+                    .ok()
+                    .filter(|v| v["ok"] == false)
+                    .unwrap_or_else(|| error(&reply.id, session, super::CANCELLED));
+                respond(
+                    &responses.join(format!("{}.json", reply.id)),
+                    &reply.id,
+                    session,
+                    &value,
+                );
+            }
+            break;
+        }
+        // Do not wait on an individual reply. A long audio request must not
+        // prevent cancellation or discovery of the next request file.
+        pending.retain(|reply| {
+            let path = responses.join(format!("{}.json", reply.id));
+            let cancel = path.with_extension("cancel");
+            if cancel.exists() {
+                reply.cancel.store(true, Ordering::Release);
+            }
+            let value = match reply.rx.try_recv() {
+                Ok(v) => v,
+                Err(mpsc::TryRecvError::Empty) => return true,
+                Err(_) => error(&reply.id, session, super::CANCELLED),
+            };
+            if reply.cancel.load(Ordering::Acquire) {
+                let _ = fs::remove_file(cancel);
+            }
+            respond(&path, &reply.id, session, &value);
+            false
+        });
+        if !pending.is_empty() && repaint.elapsed() >= POLL {
+            ctx.request_repaint();
+            repaint = Instant::now();
+        }
         if sweep.is_none_or(|t| t.elapsed().as_secs() >= 30) {
             seen.retain(|_, until| *until > now());
             if let Ok(entries) = fs::read_dir(&responses) {
@@ -207,7 +270,7 @@ fn service(
                             && id_of(&p.with_extension("json")).is_some())
                 }) {
                     if stop.load(Ordering::Acquire) {
-                        return;
+                        break;
                     }
                     if plain(&path, false)
                         .ok()
@@ -233,7 +296,7 @@ fn service(
             .take(8)
         {
             if stop.load(Ordering::Acquire) {
-                return;
+                break;
             }
             let request = read(&path);
             if fs::remove_file(&path).is_err() {
@@ -260,47 +323,34 @@ fn service(
             } else {
                 seen.insert(id.clone(), now() + 120_000);
                 let (tx, rx) = mpsc::sync_channel(1);
-                if send
-                    .try_send(Call {
-                        request: q,
-                        reply: tx,
-                    })
-                    .is_err()
+                if pending.len() >= 16
+                    || send
+                        .try_send(Call {
+                            request: q,
+                            reply: tx,
+                        })
+                        .is_err()
                 {
-                    return;
-                }
-                ctx.request_repaint();
-                loop {
-                    // Drain a cancellation reply before shutting down the old session.
-                    match rx.recv_timeout(POLL) {
-                        Ok(v) => break v,
-                        Err(mpsc::RecvTimeoutError::Disconnected) => return,
-                        Err(mpsc::RecvTimeoutError::Timeout) if stop.load(Ordering::Acquire) => {
-                            return;
-                        }
-                        Err(mpsc::RecvTimeoutError::Timeout) => {
-                            if cancel_path.exists() {
-                                cancelled.store(true, Ordering::Release)
-                            }
-                            ctx.request_repaint()
-                        }
-                    }
+                    error(&id, session, Failure("BUSY", "Editor request queue full"))
+                } else {
+                    pending.push(Reply {
+                        id,
+                        rx,
+                        cancel: cancelled,
+                    });
+                    ctx.request_repaint();
+                    continue;
                 }
             };
             if cancelled.load(Ordering::Acquire) {
                 let _ = fs::remove_file(cancel_path);
             }
-            if publish(&out, &value).is_err() {
-                let _ = publish(
-                    &out,
-                    &error(
-                        &id,
-                        session,
-                        Failure("RESPONSE_LIMIT", "Cannot publish bridge response"),
-                    ),
-                );
-            }
+            respond(&out, &id, session, &value);
         }
-        thread::park_timeout(POLL);
+        thread::park_timeout(if pending.is_empty() {
+            POLL
+        } else {
+            Duration::from_millis(20)
+        });
     }
 }
