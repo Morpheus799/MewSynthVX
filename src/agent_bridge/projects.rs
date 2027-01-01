@@ -36,18 +36,15 @@ const AMBIGUOUS: Failure = Failure(
 );
 impl Bridge {
     pub(crate) fn target_project(&self) -> Option<Uuid> {
-        if self.routed.is_some()
-            || self.pending.is_some()
-            || self.worker.is_some()
-            || self.audio.running()
-        {
+        if self.routed.is_some() || self.pending.is_some() || self.worker.is_some() {
             self.destination
         } else {
-            None
+            self.audio.target()
         }
     }
     pub(crate) fn project_closed(&mut self, id: Uuid) {
         self.audio.forget_project(id);
+        self.previews.forget(id);
         if self.destination == Some(id) {
             self.destination = None;
             self.indicator = None;
@@ -67,8 +64,9 @@ impl Bridge {
         active: Uuid,
         inventory: impl FnOnce() -> Vec<Info>,
     ) -> Option<Uuid> {
-        if let Some(id) = self.target_project() {
-            return Some(id);
+        self.previews.prune();
+        if self.routed.is_some() || self.worker.is_some() || self.pending.is_some() {
+            return self.destination;
         }
         let mut call = self.host.as_ref()?.calls.try_recv().ok()?;
         let q = &call.request;

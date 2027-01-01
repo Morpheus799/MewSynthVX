@@ -3,6 +3,49 @@ use crate::editor::Editor;
 use std::{mem::swap, sync::Arc};
 
 impl Runtime {
+    /// Prepare a private, playback-free runtime. Stateful track processors
+    /// need history, so keep the whole target track when they are enabled.
+    pub(crate) fn audition_runtime(
+        &self,
+        project: &mut crate::model::Project,
+        track_id: u64,
+        dry: bool,
+        seconds: std::ops::Range<f64>,
+    ) -> Result<(Box<Self>, bool), super::RangeError> {
+        use super::{RangeError, mixer};
+        let any_solo = project
+            .tracks
+            .iter()
+            .any(|t| t.mixer.get("solo").and_then(|v| v.as_bool()) == Some(true));
+        project.tracks.retain(|t| t.id == track_id);
+        let track = project.tracks.first_mut().ok_or(RangeError::Empty)?;
+        if track.mixer.get("mute").and_then(|v| v.as_bool()) == Some(true)
+            || (any_solo && track.mixer.get("solo").and_then(|v| v.as_bool()) != Some(true))
+        {
+            return Err(RangeError::Empty);
+        }
+        if dry {
+            track.mixer.remove("fxParams");
+            track.rocoflex = None;
+        }
+        let full =
+            mixer::has_effects(&track.mixer) || track.rocoflex.as_ref().is_some_and(|r| r.enabled);
+        let mut runtime = self.background_for();
+        runtime.desired_seconds = seconds.start;
+        if !full {
+            runtime.planner.preview_window = Some(seconds);
+        }
+        Ok((runtime, full))
+    }
+
+    pub(crate) fn poll_audition(&mut self, project: &crate::model::Project, revision: u64) {
+        debug_assert!(self.background);
+        self.poll();
+        if self.last_revision.is_none() {
+            self.sync_mixer(project);
+        }
+        self.sync_project(project, revision);
+    }
     pub(crate) fn background_for(&self) -> Box<Self> {
         let mut runtime = Box::new(Self::with_library(
             self.repaint.clone(),

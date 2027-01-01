@@ -14,6 +14,19 @@ impl App {
             return;
         }
         let active = self.editor.project_id;
+        // Keep pending audio moving even during another project's approval.
+        if let Some(id) = self.bridge.audio_target() {
+            if id == active {
+                self.bridge.poll_audio(&self.editor, &self.synthesis);
+            } else if self.tabs.parked.contains_key(&id) {
+                self.warm_tab(id, true);
+                let doc = &self.tabs.parked[&id];
+                self.bridge
+                    .poll_audio(&doc.editor, doc.runtime.as_ref().unwrap());
+            } else {
+                self.bridge.project_closed(id);
+            }
+        }
         let inventory = || {
             // Don't let an unbound client attach to the temporary first tab.
             if self.desktop.restoring() {

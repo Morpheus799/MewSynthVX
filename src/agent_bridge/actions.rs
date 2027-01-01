@@ -104,11 +104,7 @@ fn read(q: &Request, e: &Editor, s: &Runtime) -> Result<Value> {
             if q.args.get("groupIndex").is_some() {return Err(INVALID);}
             return Ok(super::voices::parameters(None, s.library.settings.experiments));
         }
-        "get_synthesis_status" => {
-            return Ok(
-                json!({"busy":s.is_busy(),"synthesizing":s.is_synthesizing(),"loading":s.is_loading(),"projectError":s.project_error().is_some(),"hasAudio":s.has_audio()}),
-            );
-        }
+        "get_synthesis_status" => return super::audio::status(q,e,s),
         "ping" => {
             return Ok(
                 json!({"host":"MewSynthVX","protocolVersion":3,"activeProjectId":e.project_id.to_string()}),

@@ -6,11 +6,30 @@ use std::{collections::BTreeMap, ops::Range};
 #[derive(Debug, PartialEq)]
 pub(crate) enum RangeError {
     Pending,
+    Waiting(&'static str, Vec<Range<usize>>),
     Failed,
     Empty,
 }
 
 impl Runtime {
+    /// Changes that can unblock a pending range. A timer covers sources that
+    /// publish outside the voice worker, including third-party processors.
+    pub(crate) fn range_generation(&self) -> (u64, u64, u64, bool, bool, bool, usize) {
+        (
+            self.request_serial,
+            self.render_wake.audio,
+            self.instrumentals.generation,
+            self.library.is_scanning(),
+            self.instruments.busy(),
+            self.morphs.busy(),
+            self.track_effect_progress()
+                .map(|(_, frames, _)| frames)
+                .sum(),
+        )
+    }
+    pub(crate) fn schedule_range_check(&self, after: std::time::Duration) {
+        self.repaint.request_repaint_after(after);
+    }
     pub(crate) fn audio_range(
         &self,
         project: &Project,
@@ -27,6 +46,18 @@ impl Runtime {
             return Err(Failed);
         }
         let overlaps = |other: &Range<usize>| other.start < frames.end && other.end > frames.start;
+        let mut reason = "synthesis";
+        let mut missing = Vec::new();
+        let mut wait = |cause, window: &Range<usize>| {
+            if missing.is_empty() {
+                reason = cause;
+            }
+            let a = window.start.max(frames.start);
+            let b = window.end.min(frames.end);
+            if a < b {
+                missing.push(a..b);
+            }
+        };
         let audible = |id| {
             track.is_none_or(|t| t == id)
                 && (self.solo_tracks.is_empty() || self.solo_tracks.contains(&id))
@@ -48,8 +79,10 @@ impl Runtime {
                     if output.error.is_some() {
                         return Err(Failed);
                     }
-                    if output.pending.as_ref().is_some_and(overlaps) {
-                        return Err(Pending);
+                    if let Some(range) = &output.pending
+                        && overlaps(range)
+                    {
+                        wait("instrumentEffects", range);
                     }
                 }
                 for r in t.visible_references().filter(|r| !r.mute) {
@@ -58,10 +91,10 @@ impl Runtime {
                     }
                     if let Some(pending) = self.instruments.pending.get(&r.id) {
                         if overlaps(pending) {
-                            return Err(Pending);
+                            wait("instrument", pending);
                         }
                     } else if self.instruments.reference_busy(r.id) {
-                        return Err(Pending);
+                        wait("instrument", &frames);
                     }
                 }
             } else if let Some(clip) = t.audio_clip() {
@@ -74,7 +107,10 @@ impl Runtime {
                         return Err(Failed);
                     }
                     if self.instrumentals.asset(&clip.path).is_none() {
-                        return Err(Pending);
+                        wait(
+                            "backingAudio",
+                            &((start * 48000.).round() as usize..(end * 48000.).ceil() as usize),
+                        );
                     }
                 }
             } else if !dry {
@@ -84,10 +120,17 @@ impl Runtime {
                 if self.morph_pending(id)
                     && self.morph_pending_range(id).as_ref().is_none_or(overlaps)
                 {
-                    return Err(Pending);
+                    wait(
+                        "morph",
+                        self.morph_pending_range(id).as_ref().unwrap_or(&frames),
+                    );
                 }
-                if !self.effects.range_ready(id, &frames).map_err(|_| Failed)? {
-                    return Err(Pending);
+                if let Some(window) = self
+                    .effects
+                    .pending_window(id, &frames)
+                    .map_err(|_| Failed)?
+                {
+                    wait("effects", &window);
                 }
             }
         }
@@ -100,9 +143,10 @@ impl Runtime {
         let mut owners = Vec::new();
         for (owner, request) in &plan.requests {
             let controls = plan.output_controls.get(owner).ok_or(Failed)?;
+            let covered = mixer::morph_range(request.coverage).map_err(|_| Failed)?;
             if controls.reference_muted
                 || !selected.contains_key(&controls.track_id)
-                || !overlaps(&mixer::morph_range(request.coverage).map_err(|_| Failed)?)
+                || !overlaps(&covered)
             {
                 continue;
             }
@@ -113,11 +157,20 @@ impl Runtime {
             {
                 return Err(Failed);
             }
+            if let Some(v) = self
+                .routes
+                .get(&owner.reference())
+                .and_then(|key| self.voices.get(key))
+                && (!v.ready && v.error.is_some()
+                    || matches!(v.state, super::VoiceState::Failed(_)))
+            {
+                return Err(Failed);
+            }
             if !dry && (controls.rocoflex || mixer::has_effects(&controls.mixer)) {
                 if !self.effects.contains(controls.track_id)
                     && !self.morph_enabled(controls.track_id)
                 {
-                    return Err(Pending);
+                    wait("effects", &covered);
                 }
                 continue;
             }
@@ -126,12 +179,23 @@ impl Runtime {
                     || self.routes.contains_key(&owner.reference())
                     || self.library.is_scanning()
                 {
-                    return Err(Pending);
+                    wait(
+                        if self.library.is_scanning() {
+                            "library"
+                        } else if self.pending_voices.contains(&owner.reference()) {
+                            "voice"
+                        } else {
+                            "synthesis"
+                        },
+                        &covered,
+                    );
+                    continue;
                 }
                 return Err(Failed);
             };
             if ready.coverage != request.coverage {
-                return Err(Pending);
+                wait("publication", &covered);
+                continue;
             }
             let mut source = ready.clone();
             source.controls = controls.clone();
@@ -140,6 +204,20 @@ impl Runtime {
                 source.controls.rocoflex = false;
             }
             owners.push(source);
+        }
+        if !missing.is_empty() {
+            missing.sort_by_key(|r| r.start);
+            let mut merged: Vec<Range<usize>> = Vec::new();
+            for r in missing {
+                if let Some(last) = merged.last_mut()
+                    && r.start <= last.end
+                {
+                    last.end = last.end.max(r.end);
+                } else {
+                    merged.push(r);
+                }
+            }
+            return Err(Waiting(reason, merged));
         }
         let mut layers = Vec::new();
         if !dry {

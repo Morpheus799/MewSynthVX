@@ -36,11 +36,13 @@ impl Effects {
     }
     pub fn busy(&self)->bool {self.tracks.values().any(|t|t.cursor<t.range.end&&t.error.is_none())}
     pub fn ready(&self)->bool {self.tracks.values().all(|t|t.cursor==t.range.end&&t.error.is_none())}
-    pub(super) fn range_ready(&self, track: u64, range: &Range<usize>) -> Result<bool, ()> {
-        let Some(output) = self.tracks.get(&track) else { return Ok(true) };
-        if output.range.end <= range.start || output.range.start >= range.end { return Ok(true) }
+    pub(super) fn pending_window(&self, track: u64, range: &Range<usize>) -> Result<Option<Range<usize>>, ()> {
+        let Some(output) = self.tracks.get(&track) else { return Ok(None) };
+        if output.range.end <= range.start || output.range.start >= range.end { return Ok(None) }
         if output.error.is_some() { return Err(()) }
-        Ok(output.cursor >= range.end.min(output.range.end))
+        let start=output.cursor.max(output.range.start).max(range.start);
+        let end=range.end.min(output.range.end);
+        Ok((start<end).then_some(start..end))
     }
     pub fn contains(&self,id:u64)->bool {self.tracks.contains_key(&id)}
     pub fn source(&mut self,id:OwnerId,epoch:RunEpoch,pcm:Option<&Arc<RenderedAudio>>,start:Option<i64>,complete:bool) {

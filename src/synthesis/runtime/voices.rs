@@ -131,6 +131,9 @@ impl Runtime {
                 }
             }
         }
+        if updates.status || updates.owners || updates.morph {
+            self.render_wake.audio=super::events::RenderWake::next_generation();
+        }
         if updates.status { self.aggregate_voice_status(); }
         if updates.owners { self.aggregate_voice_owners(); }
         if updates.morph || updates.owners { self.morphs.dirty = true; }

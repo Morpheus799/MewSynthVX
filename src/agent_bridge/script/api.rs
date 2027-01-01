@@ -53,10 +53,13 @@ enum Op {
 }
 
 pub(super) struct State {
+    pub baseline: Option<std::sync::Arc<Project>>,
+    pub resources:Option<crate::synthesis::runtime::VoiceLibrary>,
     pub project: Project,
     pub progress: super::super::activity::Progress,
     pub context: Value,
     pub output: Vec<String>,
+    pub failure_details: Value,
     pub touched: BTreeSet<(usize, usize)>,
     timing: BTreeSet<(usize, usize)>,
     voices: Voices,
@@ -206,11 +209,14 @@ impl State {
     pub fn new(project: Project, context: Value, s: &Runtime) -> Self {
         Self {
             project,
+            baseline:None,
+            resources:None,
             context,
             voices: Voices::new(s),
             written_modes: Default::default(),
             panel_tracks: Default::default(),
             output: vec![],
+            failure_details: json!({}),
             progress: Default::default(),
             touched: BTreeSet::new(),
             timing: BTreeSet::new(),
@@ -254,7 +260,11 @@ impl State {
         voices::curve_range(p,self.singer(t,g).ok(),self.voices.settings)
     }
     fn check_mode_write(&mut self,t:usize,g:usize,name:&str) -> Result<()> {
-        self.singer(t,g)?.check_mode(name)?;
+        let singer=self.singer(t,g)?;
+        if let Err(err)=singer.check_mode(name) {
+            self.failure_details=json!({"key":name,"availableModes":singer.vocal_modes.iter().take(128).map(|s|s.chars().take(128).collect::<String>()).collect::<Vec<_>>()});
+            return Err(err);
+        }
         self.written_modes.insert((t,g,name.to_owned()));
         Ok(())
     }

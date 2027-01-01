@@ -4,9 +4,9 @@ mod audio;
 use activity::Indicator;
 pub(crate) use activity::{Activity, Phase};
 mod capabilities;
-mod voices;
 pub mod client;
 pub(crate) mod onboarding;
+mod voices;
 pub(crate) use actions::Preview;
 mod projects;
 mod script;
@@ -189,6 +189,7 @@ pub(crate) struct Bridge {
     failure: Option<(Status, String)>,
     pending: Option<Pending>,
     worker: Option<script::Worker>,
+    previews: script::Cache,
     audio: audio::Session,
     audio_enabled: bool,
     indicator: Option<Indicator>,
@@ -241,6 +242,7 @@ impl Bridge {
         }
         self.indicator = None;
         self.audio.reset();
+        self.previews = Default::default();
         if let Some(job) = self.worker.take() {
             job.cancel();
         }
@@ -294,11 +296,8 @@ impl Bridge {
         if self.destination != Some(editor.project_id) {
             return;
         }
-        if self.audio.poll(editor) {
-            return;
-        }
         if self.worker.is_some() {
-            self.poll_script(editor, busy);
+            self.poll_script(editor, synth, busy);
             if self.worker.is_none()
                 && self.pending.is_none()
                 && self.indicator.as_ref().is_some_and(Indicator::active)
@@ -314,7 +313,7 @@ impl Bridge {
                 self.audio.start(call, editor, synth, self.audio_enabled);
             } else if matches!(
                 call.request.action.as_str(),
-                "preview_script" | "run_script"
+                "preview_script" | "run_script" | "preview_render_audio_range"
             ) {
                 self.start_script(call, editor, synth, busy);
             } else {
@@ -382,7 +381,7 @@ impl Bridge {
             Some(true) if focused && !pending.first_frame => {
                 let revision = editor.revision;
                 if let Some(candidate) = pending.script {
-                    candidate.apply(editor, pending.call);
+                    candidate.apply(editor, synth, pending.call);
                 } else {
                     self.pending = pending.call.execute(
                         editor,

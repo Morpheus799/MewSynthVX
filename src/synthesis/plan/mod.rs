@@ -82,6 +82,9 @@ pub struct PlanSummary {
 }
 
 pub struct Planner {
+    /// Optional absolute seconds for an isolated preview. Apply only after
+    /// normal phrase splitting so context, seed and section IDs stay stable.
+    pub(crate) preview_window: Option<std::ops::Range<f64>>,
     pub(crate) auto_pronunciation_adjustments: bool,
     pub experiments: crate::synthesis::experiments::ExperimentalContext,
     pub(crate) rocoflex_available: bool,
@@ -95,6 +98,7 @@ impl Default for Planner {
     fn default() -> Self {
         Self {
             plan: RenderPlan::default(),
+            preview_window: None,
             experiments: Default::default(),
             rocoflex_available: false,
             auto_pronunciation_adjustments: false,
@@ -144,6 +148,11 @@ impl Planner {
                 let Some(coverage) = input.coverage() else {
                     continue;
                 };
+                if let Some(w)=&self.preview_window {
+                    let rate=f64::from(coverage.sample_rate);
+                    if coverage.sample_end.0 as f64 <= w.start*rate ||
+                        coverage.sample_start.0 as f64 >= w.end*rate {continue;}
+                }
                 let owner = OwnerId(reference.id, section);
                 self.plan.output_controls.insert(
                     owner,

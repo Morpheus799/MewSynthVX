@@ -132,7 +132,7 @@ impl VoiceLibrary {
         }
     }
 
-    pub(super) fn snapshot(&self) -> Self {
+    pub(crate) fn snapshot(&self) -> Self {
         Self {
             settings:self.settings.clone(), dictionary_sources:self.dictionary_sources.clone(),
             dictionary_revision:self.dictionary_revision, dictionary_catalog:self.dictionary_catalog.clone(),
@@ -142,7 +142,7 @@ impl VoiceLibrary {
         }
     }
 
-    pub(super) fn same_resources(&self, other:&Self)->bool {
+    pub(crate) fn same_resources(&self, other:&Self)->bool {
         fn same<T>(left:&Option<std::sync::Arc<T>>,right:&Option<std::sync::Arc<T>>)->bool{
             match (left,right) {
                 (Some(a),Some(b))=>std::sync::Arc::ptr_eq(a,b),
