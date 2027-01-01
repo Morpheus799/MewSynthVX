@@ -23,11 +23,13 @@ impl VocalModeEditCapability {
                 || prepared.summary().stage_preparation_error.is_some()
             {return Err("Choir member vocal mode catalogs or models are not ready.".into());}
         }
-        let mut capability=Self::from_parts(config.family, Some(config.vocal_mode_names()))?;
-        let range=crate::synthesis::experiments::ExperimentalSettings::ui().style_range();
+        Self::from_catalogue(config.family, config.vocal_mode_names(), crate::synthesis::experiments::ExperimentalSettings::ui())
+    }
+
+    pub(crate) fn from_catalogue(family: VoiceFamily, modes: &[String], settings: crate::synthesis::experiments::ExperimentalSettings) -> Result<Self,String> {
+        let mut capability=Self::from_parts(family,Some(modes))?;
+        let range=settings.style_range();
         capability.minimum=range.0 as i32;capability.maximum=range.1 as i32;
-        let settings=crate::synthesis::experiments::ExperimentalSettings::ui();
-        capability.independent_lanes |= config.family==VoiceFamily::Sv2 && settings.active(settings.component_curves);
         Ok(capability)
     }
 
@@ -92,38 +94,59 @@ impl Editor {
         name: &str, changes: &[(PublicModeComponent, f64)],
     ) -> Result<bool, String> {
         if self.is_editing() { return Err("Finish the current edit before adjusting vocal modes.".into()); }
-        if changes.is_empty() { return Ok(false); }
-        if !capability.independent_lanes && ![
+        let reference = self.active_ref().unwrap_or(&self.current_track().main_ref);
+        if reference.id != reference_id {
+            return Err("The selected note group has changed; the previous vocal mode edit was canceled.".into());
+        }
+        let mut working = reference.clone();
+        capability.patch(&mut working, &self.current_track().main_ref, name, changes)?;
+        let next = working.extra;
+        if next == reference.extra { return Ok(false); }
+        self.begin("Adjust vocal mode");
+        let track = self.project.tracks.iter_mut().find(|track| track.id == self.track)
+            .expect("selected track exists");
+        let target = std::iter::once(&mut track.main_ref).chain(&mut track.groups)
+            .find(|reference| reference.id == reference_id).expect("validated selected reference");
+        target.extra = next;
+        self.finish();
+        Ok(true)
+    }
+}
+
+impl VocalModeEditCapability {
+    /// Apply a validated patch to a disposable reference. Both the editor and
+    /// agent commit their working copy only after every change succeeds.
+    pub(crate) fn patch(
+        &self, reference: &mut GroupRef, main: &GroupRef, name: &str,
+        changes: &[(PublicModeComponent, f64)],
+    ) -> Result<(), String> {
+        if changes.is_empty() { return Ok(()); }
+        if !self.independent_lanes && ![
             PublicModeComponent::Pitch,PublicModeComponent::Timbre,PublicModeComponent::Pronunciation,
         ].iter().all(|component|changes.iter().any(|(changed,_)|changed==component)) {
             return Err("Upgrade the voice to version 2 to individually control pitch, timbre, and pronunciation.".into());
         }
-        if changes.iter().any(|(_, value)| !value.is_finite() || !(f64::from(capability.minimum)..=f64::from(capability.maximum)).contains(value)) {
-            return Err(format!("Vocal mode values must be finite numbers within {}..{}.",capability.minimum,capability.maximum));
+        if changes.iter().any(|(_, value)| !value.is_finite() || !(f64::from(self.minimum)..=f64::from(self.maximum)).contains(value)) {
+            return Err(format!("Vocal mode values must be finite numbers within {}..{}.",self.minimum,self.maximum));
         }
-        let selected = self.vocal_mode_selection_for(capability)?;
-        if selected.reference_id != reference_id {
-            return Err("The selected note group has changed; the previous vocal mode edit was canceled.".into());
-        }
-        if !capability.catalogue.iter().any(|entry| entry == name) {
+        if !self.catalogue.iter().any(|entry| entry == name) {
             return Err("The saved or selected vocal mode is not in this voice's public catalogue; the project was not changed.".into());
         }
-        if changes.iter().all(|(_, value)| *value == 0.0) && !selected.controls.contains_key(name) {
-            return Ok(false);
+        let inherits_track_modes = self.inherits_track_modes(reference, main.id);
+        let selected = controls(if inherits_track_modes { &main.extra } else { &reference.extra })?;
+        if changes.iter().all(|(_, value)| *value == 0.0) && !selected.contains_key(name) {
+            return Ok(());
         }
-        let reference = self.active_ref().unwrap_or(&self.current_track().main_ref);
-        let inherits_track_modes = capability.inherits_track_modes(reference, self.current_track().main_ref.id);
-        let mut next = reference.extra.clone();
-        let voice = next.entry("voice".into()).or_insert_with(|| Value::Object(Map::new()))
+        let voice = reference.extra.entry("voice".into()).or_insert_with(|| Value::Object(Map::new()))
             .as_object_mut().ok_or("voice must be an object")?;
         if inherits_track_modes {
             voice.insert("vocalModeInherited".into(), Value::Bool(false));
-            voice.insert("vocalModeParams".into(), serde_json::to_value(&selected.controls)
-                .map_err(|error| error.to_string())?);
+            voice.insert("vocalModeParams".into(), main.extra.get("voice").and_then(|v| v.get("vocalModeParams"))
+                .cloned().unwrap_or_else(|| Value::Object(Map::new())));
         }
         let params = voice.entry("vocalModeParams").or_insert_with(|| Value::Object(Map::new()))
             .as_object_mut().ok_or("The vocalModeParams field must be an object")?;
-        let initial = selected.controls.get(name).cloned().unwrap_or_default();
+        let initial = selected.get(name).cloned().unwrap_or_default();
         let stored = params.entry(name).or_insert_with(|| Value::Object(Map::new()));
         if stored.is_number() {
             *stored = serde_json::to_value(initial).map_err(|error| error.to_string())?;
@@ -145,14 +168,6 @@ impl Editor {
         {
             params.remove(name);
         }
-        if next == reference.extra { return Ok(false); }
-        self.begin("Adjust vocal mode");
-        let track = self.project.tracks.iter_mut().find(|track| track.id == self.track)
-            .expect("selected track exists");
-        let target = std::iter::once(&mut track.main_ref).chain(&mut track.groups)
-            .find(|reference| reference.id == reference_id).expect("validated selected reference");
-        target.extra = next;
-        self.finish();
-        Ok(true)
+        Ok(())
     }
 }

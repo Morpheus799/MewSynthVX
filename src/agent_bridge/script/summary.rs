@@ -5,6 +5,49 @@ use crate::{
 };
 use std::collections::HashMap;
 
+fn panel_changes(previous: Option<&Value>, current: Option<&Value>) -> Vec<(String, Value, Value)> {
+    let mut changes = Vec::new();
+    let mut compare = |key: String, a: Option<&Value>, b: Option<&Value>| {
+        if a != b {
+            changes.push((
+                key,
+                a.cloned().unwrap_or_default(),
+                b.cloned().unwrap_or_default(),
+            ));
+        }
+    };
+    for key in crate::synthesis::parameters::VOICE_CONTROLS
+        .iter()
+        .map(|s| s.key)
+        .chain(["vocalModeInherited"])
+    {
+        compare(
+            key.into(),
+            previous.and_then(|v| v.get(key)),
+            current.and_then(|v| v.get(key)),
+        );
+    }
+    let a = previous
+        .and_then(|v| v.get("vocalModeParams"))
+        .and_then(Value::as_object);
+    let b = current
+        .and_then(|v| v.get("vocalModeParams"))
+        .and_then(Value::as_object);
+    let names = a
+        .into_iter()
+        .chain(b)
+        .flat_map(|m| m.keys())
+        .collect::<std::collections::BTreeSet<_>>();
+    for name in names {
+        compare(
+            format!("vocalModeParams.{name}"),
+            a.and_then(|m| m.get(name)),
+            b.and_then(|m| m.get(name)),
+        );
+    }
+    changes
+}
+
 fn label(n: &Note) -> String {
     format!(
         "{} + {} · {} · {} · {} · {}",
@@ -125,8 +168,31 @@ pub(super) fn describe(before: &Project, state: &State) -> ScriptResult<(Value, 
         let r = track.references().nth(gi - 1).ok_or("Missing reference")?;
         let next = after.group(&r.group_id).ok_or("Missing group")?;
         let prev = before.group(&r.group_id);
-        if prev == Some(next) {
+        let old_reference = before
+            .tracks
+            .get(ti - 1)
+            .and_then(|t| t.references().nth(gi - 1));
+        let panel = panel_changes(
+            old_reference.and_then(|old|old.extra.get("voice")),
+            r.extra.get("voice"),
+        );
+        if prev == Some(next) && panel.is_empty() {
             continue;
+        }
+        if !panel.is_empty() {
+            if !regions.tracks.contains(&ti) {
+                regions.tracks.push(ti);
+            }
+            for note in &next.notes {
+                regions.note(ti, r, note);
+            }
+            for (key, old, new) in &panel {
+                preview.change(
+                    if key.starts_with("vocalMode") {"Vocal Mode"} else {"Parameters"},
+                    format!("#{ti} · G{gi} {key} = {old}"),
+                    new,
+                );
+            }
         }
         let mut prior: HashMap<_, _> = prev
             .into_iter()
@@ -239,7 +305,8 @@ pub(super) fn describe(before: &Project, state: &State) -> ScriptResult<(Value, 
                 );
             }
         }
-        groups.push(json!({"trackIndex":ti,"groupIndex":gi,"added":plus,"removed":minus,"modified":edits,"curves":keys}));
+        groups.push(json!({"trackIndex":ti,"groupIndex":gi,"added":plus,"removed":minus,"modified":edits,"curves":keys,
+            "voiceControls":panel.iter().map(|(key,_,_)|key).collect::<Vec<_>>()}));
     }
     let summary = json!({"ranges":regions.spans,"tracks":tracks,"groups":groups,"timeChanged":before.time!=after.time,
         "notesAdded":added,"notesRemoved":removed,"notesModified":modified,"curvesChanged":curves});

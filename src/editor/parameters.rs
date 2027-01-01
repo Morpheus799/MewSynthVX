@@ -1,5 +1,5 @@
 use super::Editor;
-use crate::{model::EntityId, synthesis::parameters::ParameterSpec};
+use crate::{model::{EntityId, Extra}, synthesis::parameters::ParameterSpec};
 use serde_json::{Map, Value};
 
 impl Editor {
@@ -29,14 +29,7 @@ impl Editor {
         if value == previous { return Ok(false); }
         let reference = self.active_ref().unwrap_or(&self.current_track().main_ref);
         let mut next = reference.extra.clone();
-        next.entry("voice".into()).or_insert_with(|| Value::Object(Map::new()))
-            .as_object_mut().ok_or("voice must be an object")?
-            .insert(spec.key.into(), Value::from(value));
-        if crate::synthesis::parameters::VOICE_CONTROLS.iter().any(|s|s.key==spec.key && spec.limit>s.limit) {
-            let mut controls=crate::synthesis::experiments::ExperimentControls::from_extra(&next).map_err(|e|e.to_string())?;
-            controls.extended_expression=true;
-            next.insert("rynthvExperiments".into(),serde_json::to_value(controls).map_err(|e|e.to_string())?);
-        }
+        write_voice_parameter(&mut next, spec, value)?;
         self.begin(&format!("Adjust Voice {}",spec.label));
         let track = self.project.tracks.iter_mut().find(|track| track.id == self.track).expect("selected track exists");
         std::iter::once(&mut track.main_ref).chain(&mut track.groups)
@@ -44,4 +37,19 @@ impl Editor {
         self.finish();
         Ok(true)
     }
+}
+
+pub(crate) fn write_voice_parameter(next: &mut Extra, spec: ParameterSpec, value: f32) -> Result<(),String> {
+    if !value.is_finite() || value.abs()>spec.limit {
+        return Err(format!("{} must be between {} and {}",spec.label,-spec.limit,spec.limit));
+    }
+    next.entry("voice".into()).or_insert_with(|| Value::Object(Map::new()))
+        .as_object_mut().ok_or("voice must be an object")?
+        .insert(spec.key.into(), Value::from(value));
+    if crate::synthesis::parameters::VOICE_CONTROLS.iter().any(|s|s.key==spec.key && spec.limit>s.limit) {
+        let mut controls=crate::synthesis::experiments::ExperimentControls::from_extra(next).map_err(|e|e.to_string())?;
+        controls.extended_expression=true;
+        next.insert("rynthvExperiments".into(),serde_json::to_value(controls).map_err(|e|e.to_string())?);
+    }
+    Ok(())
 }

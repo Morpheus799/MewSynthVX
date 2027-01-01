@@ -1,5 +1,6 @@
 //! Immutable catalogue snapshot for a query or script. Only the public fields
 //! below cross the bridge. Never load acoustic models to enumerate singers.
+mod panel;
 use crate::{
     model::{GroupRef, Parameter, Track},
     synthesis::{
@@ -109,9 +110,38 @@ impl Singer {
     }
 
     pub fn capabilities(&self, settings: ExperimentalSettings) -> Value {
+        let controls = crate::synthesis::parameters::VOICE_CONTROLS.map(|spec| {
+            let limit = self.panel_limit(spec, settings);
+            json!({"key":spec.key,"supported":limit.is_some(),"unit":spec.unit,
+                "min":limit.map(|l| -l),"max":limit})
+        });
         json!({"voice":self,"parameters":parameters(Some(self),settings),
+            "voiceParameters":controls,
             "vocalModeRange":settings.style_range(),"vocalModeOffsetRange":settings.style_offset_range(),
             "independentModeComponents":self.family==VoiceFamily::Sv2})
+    }
+
+    pub fn panel_limit(
+        &self,
+        spec: crate::synthesis::parameters::ParameterSpec,
+        settings: ExperimentalSettings,
+    ) -> Option<f32> {
+        if (self.family.is_standard() && spec.key == "paramToneShift")
+            || (self.family == VoiceFamily::Sv2Compatible
+                && !settings.active(settings.dds_controls))
+        {
+            return None;
+        }
+        let mut limit = spec.limit * settings.expression_factor();
+        if self.family == VoiceFamily::R1Std
+            && matches!(
+                spec.key,
+                "paramTension" | "paramBreathiness" | "paramGender"
+            )
+        {
+            limit = limit.min(f32::from_bits(1.2_f32.to_bits() - 1));
+        }
+        Some(limit)
     }
 }
 

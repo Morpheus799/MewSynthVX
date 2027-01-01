@@ -132,6 +132,14 @@ const ACTIONS: &[Action] = &[
     ),
     action(
         "query",
+        "get_voice_controls",
+        "Read stored and effective static voice parameters and vocal modes, including track inheritance. Check these before drawing curves.",
+        GROUP,
+        &[],
+        &[],
+    ),
+    action(
+        "query",
         "get_synthesis_status",
         "Read synthesis activity and error flags.",
         &[],

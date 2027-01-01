@@ -123,12 +123,16 @@ fn read(q: &Request, e: &Editor, s: &Runtime) -> Result<Value> {
     let ti = index(q, "trackIndex");
     let t = p.tracks.get(ti).ok_or(MISSING)?;
     Ok(match q.action.as_str() {
-        "get_parameters" => {
+        "get_parameters" | "get_voice_controls" => {
             if t.is_instrument() || t.is_instrumental() {
                 return Err(Failure("WRONG_TRACK_TYPE", "Vocal track required"));
             }
             let r = reference(t, index(q, "groupIndex"))?;
             let voices = Voices::new(s);
+            if q.action=="get_voice_controls" {
+                return Ok(json!({"voice":voices.resolve(t,r),
+                    "voiceParameters":voices.panel_parameters(t,r),"vocalModes":voices.panel_modes(t,r)}));
+            }
             let voice = voices.resolve(t, r).ok_or(Failure("VOICE_UNAVAILABLE", "Select an installed singer first"))?;
             super::voices::parameters(Some(voice), voices.settings)
         }

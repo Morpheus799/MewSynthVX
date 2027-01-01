@@ -32,6 +32,7 @@ pub mod ornament;
 mod parameter_tools;
 mod performance;
 mod parameters;
+pub(crate) use parameters::write_voice_parameter;
 mod quantize;
 mod experiments;
 mod unison;

@@ -1,4 +1,5 @@
 //! No project deserialization from JS. Even a direct __host call uses this allowlist.
+mod panel;
 use super::super::voices::{self, Singer, Voices};
 use crate::{
     model::*,
@@ -35,6 +36,10 @@ enum Op {
     SetVoice(usize, String, String),
     Info(usize, usize),
     Capabilities(usize, usize),
+    VoiceParameters(usize, usize),
+    SetVoiceParameters(usize, usize, Extra),
+    VocalModes(usize, usize),
+    SetVocalModes(usize, usize, Option<PublicModeMap>),
     Notes(usize, usize),
     AddNote(usize, usize, Extra),
     UpdateNote(usize, usize, String, Extra),
@@ -55,6 +60,7 @@ pub(super) struct State {
     timing: BTreeSet<(usize, usize)>,
     voices: Voices,
     written_modes: BTreeSet<(usize, usize, String)>,
+    panel_tracks: BTreeSet<usize>,
     printed: usize,
     traffic: usize,
     calls: usize,
@@ -202,6 +208,7 @@ impl State {
             context,
             voices: Voices::new(s),
             written_modes: Default::default(),
+            panel_tracks: Default::default(),
             output: vec![],
             progress: Default::default(),
             touched: BTreeSet::new(),
@@ -327,6 +334,10 @@ impl State {
             Voices()=>return Ok(json!(self.voices.entries)),
             Parameters()=>return Ok(voices::parameters(None,self.voices.settings)),
             Capabilities(t,g)=>return Ok(self.singer(t,g)?.capabilities(self.voices.settings)),
+            VoiceParameters(t,g)=>return self.panel_parameters(t,g),
+            VocalModes(t,g)=>return self.panel_modes(t,g),
+            SetVoiceParameters(t,g,patch)=>self.set_panel_parameters(t,g,patch)?,
+            SetVocalModes(t,g,patch)=>self.set_panel_modes(t,g,patch)?,
             Tracks()=>return Ok(json!(self.project.tracks.iter().enumerate().map(|(i,t)|json!({
                 "trackIndex":i+1,"name":t.name,"groupCount":1+t.groups.len(),
                 "kind":if t.is_instrument(){"instrument"}else if t.is_instrumental(){"audio"}else{"voice"},
@@ -380,6 +391,7 @@ impl State {
             }
             SetVoice(t,id,rev)=>{
                 self.track(t)?;
+                check(!self.panel_tracks.contains(&t),"Select a singer before editing its voice controls")?;
                 let singer=self.voices.entries.iter().find(|v|v.database_id==id && v.revision.to_string()==rev).ok_or("Voice or revision unavailable")?;
                 let track=&mut self.project.tracks[t-1];
                 for r in std::iter::once(&mut track.main_ref).chain(&mut track.groups){
@@ -391,7 +403,8 @@ impl State {
                 let group=self.group(t,g)?;
                 return Ok(json!({"name":group.name,"noteCount":group.notes.len(),"begin":r.blick_absolute_begin,"end":r.blick_absolute_end,
                     "offset":r.blick_offset,"pitchOffset":r.pitch_offset,"databaseId":r.database.get("id"),"revision":r.database.get("version"),
-                    "shared":self.project.tracks.iter().flat_map(Track::references).filter(|x|x.group_id==r.group_id).count()>1}))
+                    "shared":self.project.tracks.iter().flat_map(Track::references).filter(|x|x.group_id==r.group_id).count()>1,
+                    "voiceParameters":self.panel_parameters(t,g)?,"vocalModes":self.panel_modes(t,g)?}))
             }
             Notes(t,g)=>return Ok(json!(self.group(t,g)?.notes.iter().map(|n|json!({
                 "id":n.id.to_string(),"onset":n.onset,"duration":n.duration,"pitch":n.pitch,

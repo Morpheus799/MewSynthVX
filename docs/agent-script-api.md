@@ -118,6 +118,23 @@ Objects returned by queries are snapshots. Only the operations below mutate the 
   Inspect voice, parameters, vocalModeRange and vocalModeOffsetRange before editing.
   The MCP get_parameters query accepts trackIndex and optional groupIndex (default 1).
   Check supported and reason for each curve. Only Sv2 uses mouthOpening.
+- The MCP get_voice_controls query accepts trackIndex and groupIndex and returns
+  the resolved voice, voiceParameters and vocalModes. g.info() also includes
+  voiceParameters and vocalModes. Read g.voiceParameters() and
+  g.vocalModes() before adding offsets. Both return stored, effective and source.
+  Effective values include track inheritance before curves and DSP shaping.
+  g.vocalModes() also returns inherited. Mode values have pitch, timbre and
+  pronunciation components. Missing components contribute zero.
+- g.setVoiceParameters({paramLoudness:-2,paramTension:0.15}) patches static controls.
+  Other keys are paramGender, paramBreathiness and paramToneShift. Pass null for a
+  field to remove the local override. Check g.capabilities().voiceParameters for
+  units, supported controls and limits. Group 1 holds the track defaults.
+- g.setVocalModes({Power:60,Airy:20}) sets all three components in percent.
+  Sv2 also accepts partial component patches such as {Power:{timbre:55}}.
+  Use 0 to reset a mode. Editing an inherited group first copies track modes,
+  preserving unrelated modes. g.setVocalModes(null) restores inheritance on a
+  non-main group. Select the singer before changing its controls in a script.
+  Preview changes with a dry run and check the voiceControls entries in the summary.
 - g.notes() returns notes with stable string id, onset, duration, pitch, lyrics, phonemes, mode
   and attributes. g.addNote({onset,duration,pitch,lyrics}) returns an id. Lyrics default to la.
   g.updateNote(id,patch) and g.removeNote(id) use that string. Re-read IDs after applying edits.

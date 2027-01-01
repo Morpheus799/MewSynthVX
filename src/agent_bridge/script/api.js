@@ -32,6 +32,13 @@ const mew = Object.freeze({
         return {
             info: () => call("info"),
             capabilities: () => call("capabilities"),
+            voiceParameters: () => call("voiceParameters"),
+            setVoiceParameters: patch => call("setVoiceParameters", patch),
+            vocalModes: () => call("vocalModes"),
+            setVocalModes: patch => {
+                if (patch === undefined) throw Error("Supply mode values or null to inherit");
+                return call("setVocalModes", patch);
+            },
             notes: () => call("notes"),
             addNote: note => call("addNote", note),
             updateNote: (id, patch) => call("updateNote", id, patch),
