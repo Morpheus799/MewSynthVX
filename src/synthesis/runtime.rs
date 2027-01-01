@@ -351,6 +351,8 @@ impl Runtime {
     pub fn status(&self) -> &'static str {
         if let Some(failure) = self.failure_status() {
             failure
+        } else if self.waiting_for_output() {
+            "Waiting for audio output"
         } else if self.instruments.busy(){
             "Rendering Instrument"
         } else if !self.recordings.pending.is_empty() {

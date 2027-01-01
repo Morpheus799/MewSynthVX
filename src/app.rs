@@ -951,6 +951,21 @@ impl App {
     }
 
     fn advance_transport(&mut self, host_playing: bool) -> bool {
+        if !self.host.is_plugin() && self.synthesis.take_output_disconnect(&self.preferences.audio.device) {
+            // Pause at the last audio cursor, even with "return on pause" enabled.
+            // Only open the default stream after cancelling playback and audition.
+            if let Some(seconds) = self.synthesis.playback_clock(self.editor.transport.playing) {
+                self.editor.transport.position = self.editor.project.time.position_at(seconds);
+            }
+            self.editor.transport.playing = false;
+            let seconds = self.editor.project.time.seconds_at(self.editor.transport.position);
+            self.synthesis.sync_transport(false, seconds, true);
+            self.synthesis.audition_key(None);
+            self.preferences.audio.device.clear();
+            self.preferences.audio.sample_rate = 0;
+            self.synthesis.configure_output(&self.preferences.audio);
+            self.status = crate::i18n::t("Output disconnected. Switched to system default and paused.").into();
+        }
         let looped = if host_playing {
             false
         } else {
