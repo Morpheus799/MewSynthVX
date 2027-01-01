@@ -30,8 +30,9 @@ No port, working directory, credentials or separate server install is needed.
 2. Inspect the exact target. Re-read it before writing to detect manual changes. Preserve
    those changes. Selection, viewport and playhead are under user control.
 3. For scripts call `preview_script` with `{"code":"print(mew.tracks())"}` or the intended code.
-   Pass the same deterministic code and the returned `revision` as `expectedRevision` to
-   `run_script`. Other write tools also need the opaque `target` from the specified query.
+   To apply, send `run_script` with the returned `revision` as `expectedRevision` and
+   exactly one of `previewToken` from the result or the same deterministic `code`.
+   Other write tools also need the opaque `target` from the specified query.
 4. Acknowledge the actual result. On rejection, timeout or conflict stop and inspect again.
    The editor may wait for approval. Allow at least 60 seconds for the client timeout.
 
@@ -39,6 +40,24 @@ The overview bar and rulers indicate script activity. Blue means preview, purple
 amber means waiting for approval and green means applied. The status bar lists track and bar
 numbers. Nearby spans are merged. The summary's `ranges` are approximate absolute blick pairs.
 Pure queries never select notes or scroll the viewport. File-based MIDI import is CLI-only.
+
+### Reusing a preview
+
+An edit preview can return previewToken, baseRevision and expiresInMs (normally 300000).
+It refers to the exact candidate, including generated IDs. Keep it private. It is bound to
+the editor session, project, revision and editing context, including selection and playhead.
+An unchanged project may have no token. A bounded in-memory cache may evict older previews.
+Check previewUnavailable before using the source fallback.
+
+Use the token for any authorized auditions before applying. Application consumes the token
+once admitted, including a rejected or cancelled approval. A pre-admission BUSY leaves it
+available. Application still requires write permission and the usual revision and approval.
+On PREVIEW_UNAVAILABLE or STALE_REVISION inspect current state and make a new preview.
+On uncertain outcomes read back the project before any further write.
+
+For CLIENT_ERROR check missingKeys, unknownKeys and invalidKeys. A host operation failure
+aborts the whole script even if caught by JS. SCRIPT_ERROR can include outputBeforeError,
+operation, key, availableModes and applied=false. Cancellation and expiry suppress output.
 
 ## Audio clips
 
@@ -49,7 +68,7 @@ service without their permission.
 Use `render_audio_range` with one time coordinate pair. Examples of arguments
 
 ~~~json
-{"mode":"vocal","trackIndex":1,"startBar":17,"endBar":25,"paddingMs":500,"delivery":"file"}
+{"mode":"vocal","trackIndex":1,"startBar":17,"endBar":25,"paddingMs":500,"waitMs":15000,"delivery":"file"}
 ~~~
 
 ~~~json
@@ -67,6 +86,15 @@ Use `render_audio_range` with one time coordinate pair. Examples of arguments
   adds an audio/wav content block instead of a path. Both use 48 kHz, 16-bit stereo PCM.
   Format is always wav. For the CLI use query render_audio_range with file delivery.
 - Results include revision, audioId, cached, startSeconds, endSeconds, duration and frames.
+  waitMs accepts 0..30000 and defaults to 0. It only bounds waiting for synthesis.
+  effectiveWaitMs reserves five seconds of remaining bridge time. Check waitedMs and
+  error.range on AUDIO_PENDING. A committed edit during the wait invalidates the request.
+  The target range can be ready while other tracks are busy.
+  Top-level peakDbfs, rmsDbfs and channelRmsDbfs [left, right] describe delivered PCM16,
+  including padding. Silence gives null dB. preClipPeakDbfs and clipSamples measure the
+  float mix before quantization, counting individual channel samples with abs(value)>1.
+  With padding, rangeStats repeats these fields for the exact requested interval.
+  These are sample levels, not LUFS or true peak.
   Reuse the same arguments to request another delivery. Keep old file paths for short-lived A/B
   comparisons within a session. Cache files are private, session-scoped and subject to eviction
   (512 MiB or 256 clips). A new clip larger than this budget is kept on its own. Large WAVs
@@ -76,13 +104,30 @@ Use `render_audio_range` with one time coordinate pair. Examples of arguments
   only when ready. NO_AUDIO means no audible sources overlap. Check tracks on AUDIO_FAILED.
   A stale revision requires reading the project again. Temporary audio does not affect playback or undo.
 
+### Audition edits without applying
+
+Use preview_render_audio_range with the same audio permission, a single singer track,
+mode dry or vocal, and exactly one of previewToken or code. Times refer to the candidate.
+Default waitMs is 30000. Example using the token from preview_script
+
+~~~json
+{"previewToken":"<token>","mode":"dry","trackIndex":1,"startBar":9,"endBar":13,"paddingMs":200}
+~~~
+
+The isolated render keeps full phrases. fullTrackContext indicates extra history for
+stateful processing. previewId identifies the trial output, baseRevision the original.
+Compare identical windows across candidates, then apply only the chosen token.
+One isolation job runs at a time. No playback, tab switch or undo step occurs.
+
 ## CLI workflow
 
 - Open the intended project and enable Settings → Experimental → Automation. Close Settings.
 - Use script run --file edits.js --dry-run to inspect output, summary and revision.
   Alternatives are --stdin and --code JS. Dry runs work in read-only mode.
-- Apply the same file with script run --file edits.js --revision REV using its preview revision.
-  The script runs again on submission. Keep scripts deterministic. Omit --dry-run only for
+- Apply the cached candidate using script run --preview-token TOKEN --revision REV.
+  Alternatively, apply the same file with script run --file edits.js --revision REV.
+  File and code submissions run the script again. Tokens reuse the previewed result.
+  Keep scripts deterministic. Omit --dry-run only for
   authorized edits. Ask mode waits for the user in the editor, up to 55 seconds including execution.
   Approval applies the exact candidate shown for that submission without another execution.
 - A successful edit creates one undo step. A failed script discards every edit. On timeout or
@@ -135,6 +180,14 @@ Objects returned by queries are snapshots. Only the operations below mutate the 
   preserving unrelated modes. g.setVocalModes(null) restores inheritance on a
   non-main group. Select the singer before changing its controls in a script.
   Preview changes with a dry run and check the voiceControls entries in the summary.
+- For SV1, g.vocalModes() and get_voice_controls expose sv1StaticShaping with
+  separate timbre, pitch and pronunciation entries. Each reports inputPercent,
+  scale, weightsPercent and usedByNativeSv1. Native SV1 uses timbre. The other
+  two are diagnostic projections for imported projects with differing controls.
+  Each component is shaped independently across modes. The calculation floors negative weights, softens above 145%,
+  then divides by max(1, sum(min(weight, 1))) in normalized units. Power 100 and Airy 50
+  become about 66.67 and 33.33. A single 120 stays 120. Curves are added before per-frame
+  shaping, so static percentages cannot predict every frame or its loudness.
 - g.notes() returns notes with stable string id, onset, duration, pitch, lyrics, phonemes, mode
   and attributes. g.addNote({onset,duration,pitch,lyrics}) returns an id. Lyrics default to la.
   g.updateNote(id,patch) and g.removeNote(id) use that string. Re-read IDs after applying edits.
@@ -175,7 +228,36 @@ for (const n of group.notes()) {
 }
 ~~~
 
+## Local curve windows
+
+Query get_curve with trackIndex, groupIndex, key, and optionally startBar/endBar or
+startSeconds/endSeconds. Filter bounds are absolute, end exclusive. Results contain
+group-local [blick,value] points, offset, mode, default and range. Explicit windows return
+first and endExclusive plus boundaryValues for a nonempty window. Values are sampled on
+the complete curve, even if there are no points inside. includeNeighbors adds up to two
+points on either side in leadingNeighbors and trailingNeighbors outside pagination.
+Use 1-based start, limit (default 512, max 4096), and follow nextStart until null.
+Pin revision across pages. Do not use a partial page as a complete replacement.
+
+Use g.replaceCurveRange(key,first,endExclusive,points) for a single atomic edit in local
+blicks. Supply strictly increasing points inside the half-open interval. An empty array
+removes those points. The point at endExclusive and all other outside points survive.
+Interpolation can affect adjacent segments. g.clearRange retains its inclusive end.
+
 ## Verify synthesis
+
+get_synthesis_status includes jobs (queued, running, ready and failed voice tasks).
+Call with no arguments for global status. Optional revision guards both global and
+range queries and returns STALE_REVISION if the edit has changed.
+For range.state (ready, pending, failed or empty), reason and pendingRanges in seconds,
+provide mode, trackIndex (omit for mix), and one complete time pair (startBar/endBar
+or startSeconds/endSeconds). paddingMs is optional and applies only to range queries.
+If the entire window is missing, missingKeys suggests the bar pair and
+missingWindowOptions lists the two alternatives.
+The pitch and phoneme queries below support the same optional bar or second window.
+For phonemes noteId is a string and matches the source note. Filtering precedes paging.
+Supply revision and generation from the previous response. Restart on STALE_GENERATION.
+published distinguishes a matching snapshot with no matching rows from missing data.
 
 Use synthesis status and query get_rendered_vocal_pitch or query get_rendered_phonemes with
 a single JSON argument such as {"trackIndex":1,"groupIndex":1,"start":1,"limit":128}.
