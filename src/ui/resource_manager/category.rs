@@ -17,6 +17,10 @@ impl Category {
 }
 
 pub fn dialogs(app: &mut App, ctx: &Context) {
+    if app.resources.open || app.voice_manager || app.instrument_manager {
+        super::unified_dialogs(app, ctx);
+        return;
+    }
     if app.voice_manager || app.instrument_manager {
         let close = super::dialog(
             ctx,
