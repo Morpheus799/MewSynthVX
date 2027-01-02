@@ -2,6 +2,7 @@ mod onset;
 mod french;
 mod portuguese;
 mod german;
+mod italian;
 pub(in crate::synthesis::score) use onset::split;
 
 use super::dictionary::{PhoneTable};
@@ -37,8 +38,12 @@ impl European {
     }
 
     pub fn resolve(&self,lyrics:&str)->Result<Vec<Vec<String>>> {
-        lyrics.split_whitespace().map(|word|self.word(word)).collect::<Result<Vec<_>>>()
-            .map(|words|words.into_iter().flatten().collect())
+        let spellings = lyrics.split_whitespace().collect::<Vec<_>>();
+        let mut words = spellings.iter().map(|word| self.word(word)).collect::<Result<Vec<_>>>()?;
+        if self.language == Language::Italian {
+            italian::link(&spellings, &mut words, &self.classes);
+        }
+        Ok(words.into_iter().flatten().collect())
     }
 
     fn word(&self,word:&str)->Result<Vec<Vec<String>>> {
@@ -52,7 +57,7 @@ impl European {
 
     pub(super) fn link_words(&self,lyrics:&[&str],notes:&mut [Vec<Vec<String>>])->Result<()> {
         if self.legacy {return Ok(())}
-        if !matches!(self.language,Language::French|Language::Portuguese) {return Ok(())}
+        if !matches!(self.language,Language::French|Language::Portuguese|Language::Italian) {return Ok(())}
         let mut spellings=Vec::new();let mut words=Vec::new();let mut owners=Vec::new();
         for (index,(&lyrics,parts)) in lyrics.iter().zip(notes.iter()).enumerate() {
             let mut first:usize=0;
@@ -67,6 +72,7 @@ impl European {
         match self.language {
             Language::French=>french::link(&spellings,&mut words,&self.classes),
             Language::Portuguese=>portuguese::link(&spellings,&mut words,&self.classes),
+            Language::Italian=>italian::link(&spellings,&mut words,&self.classes),
             _=>unreachable!(),
         }
         for parts in notes.iter_mut(){parts.clear()}
