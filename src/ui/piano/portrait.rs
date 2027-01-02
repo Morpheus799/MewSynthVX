@@ -6,7 +6,11 @@ pub(super) fn paint(app:&App,ui:&mut Ui,canvas:Rect) {
         return;
     }
     let Some(selection)=app.voice_selection() else {return};
-    let Some(artwork)=app.synthesis.library.entry(&selection).and_then(|entry|entry.portrait.as_ref()) else {return};
+    let custom = crate::ui::voice_library::character_image::selected(app, ui.ctx(), &selection.database_id);
+    let artwork = custom.as_ref().and_then(|result| result.as_ref().ok()).or_else(|| {
+        app.synthesis.library.entry(&selection).and_then(|entry|entry.portrait.as_ref())
+    });
+    let Some(artwork) = artwork else {return};
     let image=crate::ui::voice_library::artwork::image(artwork);
     let Ok(texture)=image.load_for_size(ui.ctx(),canvas.size()) else {return};
     let Some(size)=texture.size() else {return};

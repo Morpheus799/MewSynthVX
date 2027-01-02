@@ -1,5 +1,6 @@
 mod experiments;
 pub(crate) mod artwork;
+pub(crate) mod character_image;
 mod language;
 mod management;
 mod dictionaries;

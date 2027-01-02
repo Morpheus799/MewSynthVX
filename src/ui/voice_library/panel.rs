@@ -18,6 +18,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         super::style_presets::show(app, ui);
         status(app, ui);
     });
+    section(ui, crate::i18n::t("Character Image"), |ui| super::character_image::show(app, ui));
     section(ui, crate::i18n::t("Language"), |ui| language::show(app, ui));
     section(ui, crate::i18n::t("Unison"), |ui| super::unison::show(app, ui));
     section(ui, crate::i18n::t("Vocal Mode"), |ui| vocal_modes::show(app, ui));
