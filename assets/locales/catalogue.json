@@ -1,5 +1,6 @@
 {
   "keys": {
+    "Join Notes": "Join Notes",
     "Instrument X rooms": "Instrument X rooms",
     "MewSynthVX Theme": "MewSynthVX Theme",
     "White": "White",
@@ -23915,6 +23916,7 @@
       "Vocal conversion failed: {}": "Chuyển đổi giọng hát thất bại: {}"
     },
     "zh-cn": {
+      "Join Notes": "合并音符",
       "Instrument X rooms": "Instrument X 房间模型包",
       "MewSynthVX Theme": "MewSynthVX 主题",
       "White": "纯白",
@@ -27025,6 +27027,7 @@
       "Reject": "拒绝"
     },
     "zh-tw": {
+      "Join Notes": "合併音符",
       "Instrument X rooms": "Instrument X 空間模型套件",
       "MewSynthVX Theme": "MewSynthVX 佈景主題",
       "White": "純白",

@@ -67,6 +67,7 @@ pub(crate) const ALL: &[Shortcut] = &[
     shortcut!("delete", "Edit", "Delete", delete_key(), false, false, false),
     shortcut!("lyrics", "Edit", "Insert Lyrics", L, true, false, false),
     shortcut!("split-note", "Edit", "Split Note", E, true, false, false),
+    unassigned!("join-notes", "Edit", "Join Notes"),
     shortcut!("mute", "Edit", "Mute / Unmute", M, true, false, false),
     shortcut!(
         "lyrics-left",

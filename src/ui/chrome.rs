@@ -251,6 +251,10 @@ fn modify_menu_items(app: &mut App, ui: &mut Ui) {
     let notes = edit::notes_selected(app);
     let vocal = edit::vocal_notes_selected(app);
     section_header(ui, "Notes");
+    if item(ui, crate::i18n::t("Join Notes"), "", notes && app.editor.can_join_notes()) {
+        app.commit_lyric();
+        app.editor.join_notes();
+    }
     if item(ui, crate::i18n::t("Insert Lyrics..."), "Ctrl+L", vocal) {
         super::fill_lyrics::open(app);
     }
@@ -475,6 +479,11 @@ pub fn shortcuts(app: &mut App, ctx: &Context) {
         && command(Key::M, ctrl)
     {
         edit::toggle_mute(app);
+    }
+    if edit::notes_selected(app) && bindings.consume_id(ctx, "join-notes") {
+        app.commit_lyric();
+        app.editor.join_notes();
+        return;
     }
     if edit::notes_selected(app) && bindings.consume_id(ctx, "split-note")
         && app.editor.can_split_notes_at(app.editor.transport.position, None)
