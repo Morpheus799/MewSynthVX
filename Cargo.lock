@@ -2532,7 +2532,7 @@ dependencies = [
 
 [[package]]
 name = "mewsynthvx"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "aes",
  "anyhow",
@@ -2588,7 +2588,7 @@ dependencies = [
 
 [[package]]
 name = "mewsynthvx_ara_vst3"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "ara2_sys",
  "mewsynthvx",
@@ -2601,7 +2601,7 @@ dependencies = [
 
 [[package]]
 name = "mewsynthvx_phone_helper"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "sha2",
  "uuid",
@@ -2609,7 +2609,7 @@ dependencies = [
 
 [[package]]
 name = "mewsynthvx_plugin_vst3"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "mewsynthvx",
  "mewsynthvx_vst3_common",
@@ -2620,7 +2620,7 @@ dependencies = [
 
 [[package]]
 name = "mewsynthvx_vst3_common"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "arboard",
  "eframe",
