@@ -51,8 +51,8 @@ impl Transport {
     }
     pub fn stop(&mut self) {
         self.playing = false;
-        self.position = 0;
-        self.start_position = 0;
+        self.position = if self.looping { self.loop_region.start() } else { 0 };
+        self.start_position = self.position;
         self.last = None;
     }
 
