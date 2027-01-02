@@ -32,6 +32,20 @@ runs:
         echo "CARGO_BUILD_TARGET=$target" >> "$GITHUB_ENV"
       env:
         MATRIX_OS: ${{ inputs.platform }}
+    - name: Configure Windows build environment
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $exclusions = @($env:GITHUB_WORKSPACE, $env:CARGO_HOME, "$env:USERPROFILE\.cargo") | Where-Object { $_ } | Select-Object -Unique
+        foreach ($path in $exclusions) {
+          try { Add-MpPreference -ExclusionPath $path -ErrorAction SilentlyContinue } catch {}
+        }
+        $sysroot = (rustc --print sysroot).Trim()
+        $lld = Join-Path $sysroot "lib\rustlib\x86_64-pc-windows-msvc\bin\rust-lld.exe"
+        if (Test-Path -LiteralPath $lld) {
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$lld" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C linker-flavor=lld-link" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        }
     - id: cache
       uses: Swatinem/rust-cache@v2
       with:
@@ -41,18 +55,31 @@ runs:
     - if: runner.os == 'macOS'
       shell: bash
       run: echo 'MACOSX_DEPLOYMENT_TARGET=11.0' >> "$GITHUB_ENV"
+    - name: Set up sccache
+      continue-on-error: true
+      uses: mozilla-actions/sccache-action@v0.0.11
     - name: Compile editor and plug-ins
       shell: pwsh
       env:
         MEW_PROFILE: ${{ inputs.profile }}
         CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
       run: |
+        if ((Get-Command sccache -ErrorAction SilentlyContinue) -and ($env:ACTIONS_CACHE_URL -or $env:ACTIONS_RESULTS_URL)) {
+          $env:RUSTC_WRAPPER = "sccache"
+          $env:SCCACHE_GHA_ENABLED = "true"
+          $env:CARGO_INCREMENTAL = "0"
+        }
         $timer = [Diagnostics.Stopwatch]::StartNew()
         cargo build --profile $env:MEW_PROFILE --locked --timings -p mewsynthvx -p mewsynthvx_plugin_vst3 -p mewsynthvx_ara_vst3 --lib --bin mewsynthvx --bin mewsynthvx-cli
         if ($LASTEXITCODE) { throw "Cargo build failed" }
         $summary = "Cargo ($env:MEW_PROFILE) on $env:RUNNER_OS $env:RUNNER_ARCH took $([int]$timer.Elapsed.TotalSeconds)s. Exact cache hit = $env:CACHE_HIT."
         Write-Host $summary
         Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary -Encoding utf8
+        if ($env:RUSTC_WRAPPER -eq "sccache") {
+          $stats = (sccache --show-stats 2>&1) -join "`n"
+          Write-Host $stats
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ("`n" + '```text' + "`n" + $stats + "`n" + '```') -Encoding utf8
+        }
     - if: runner.os == 'Windows'
       shell: pwsh
       env:
@@ -78,6 +105,15 @@ runs:
       if: inputs.profile == 'fast'
       shell: pwsh
       run: Copy-Item -LiteralPath target/cargo-timings/cargo-timing.html -Destination dist/
+    - name: Upload Cargo timings for release diagnostics
+      if: inputs.profile == 'release'
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: timings-release-${{ inputs.platform }}
+        path: target/cargo-timings/cargo-timing.html
+        retention-days: 14
+        if-no-files-found: warn
     - name: Upload packages
       id: upload
       continue-on-error: true

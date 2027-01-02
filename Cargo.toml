@@ -88,6 +88,9 @@ find-msvc-tools = "=0.1.15"
 
 [profile.release]
 lto = "thin"
+codegen-units = 16
+
+[profile.release.package.librnni]
 codegen-units = 1
 
 # For local iteration and manual CI packages. Published builds use release.

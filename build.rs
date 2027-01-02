@@ -76,10 +76,14 @@ fn build_info() {
             .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
     };
     let commit = git(&["rev-parse", "--short", "HEAD"]).unwrap_or_default();
-    let built = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system clock is before 1970")
-        .as_secs();
+    let built = git(&["show", "-s", "--format=%ct", "HEAD"])
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("system clock is before 1970")
+                .as_secs()
+        });
     println!("cargo::rustc-env=MEWSYNTHVX_COMMIT={commit}");
     println!("cargo::rustc-env=MEWSYNTHVX_BUILD_TIME={}", utc_timestamp(built));
     if let Some(git_dir) = git(&["rev-parse", "--git-dir"]) {

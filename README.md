@@ -150,7 +150,7 @@ Resource overrides prefer the `MEWSYNTHVX_` environment variable prefix and stil
 Select **Run workflow** under **Build and release MewSynthVX**. Manual builds default to `fast`. Download the artifact prefixed with `fast-` for the packages and `cargo-timing.html`. The first build populates a separate cache for this profile.
 
 - `platform=all` builds Windows x64 and macOS arm64 in parallel. The Mac job prefers Apple silicon and tries Intel cross-compilation if the native job ends without an artifact. Choose `macos_runner=intel` to bypass a long native queue.
-- Version tags use the `release` profile with Thin LTO and one code generation unit. For manual publication, build `master` with `profile=release` and `platform=all`, then enter the successful run ID in `source_run` on a second dispatch. Build options are ignored when reusing artifacts.
+- Version tags use the `release` profile with Thin LTO and parallel code generation units (`librnni` keeps one unit), and upload `cargo-timing.html` in a separate `timings-release-*` artifact. For manual publication, build `master` with `profile=release` and `platform=all`, then enter the successful run ID in `source_run` on a second dispatch. Build options are ignored when reusing artifacts.
 
 ### Windows
 

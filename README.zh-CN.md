@@ -150,7 +150,7 @@ MewSynthVX 首次启动时会尝试从 RynthVX 复制已有偏好设置和资源
 在 **Build and release MewSynthVX** 中选择 `Run workflow`。手动构建默认使用 `fast`，下载名称以 `fast-` 开头的产物即可查看软件包和 `cargo-timing.html`。首次构建会为该配置建立独立缓存。
 
 - `platform=all` 同时构建 Windows x64 和 macOS arm64。后者优先使用 Apple 芯片，原生任务结束后若无产物则尝试 Intel 交叉编译。原生机器长时间排队时可选 `macos_runner=intel` 直接交叉编译。
-- 版本标签触发的发布使用 `release`，启用 Thin LTO 和单个代码生成单元。手动发布时，先在 `master` 上选 `profile=release` 和 `platform=all`，成功后将该次运行编号填入 `source_run` 再运行一次。复用产物时，构建选项不生效。
+- 版本标签触发的发布使用 `release`，启用 Thin LTO 与并行代码生成单元（仅 `librnni` 保持单单元），并将 `cargo-timing.html` 上传为独立的 `timings-release-*` 产物。手动发布时，先在 `master` 上选 `profile=release` 和 `platform=all`，成功后将该次运行编号填入 `source_run` 再运行一次。复用产物时，构建选项不生效。
 
 ### Windows
 
