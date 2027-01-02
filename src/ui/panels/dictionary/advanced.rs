@@ -59,7 +59,7 @@ fn show_controls(app: &mut App, ui: &mut Ui, model: &str) {
     let state_key = ui.make_persistent_id("pronunciation");
     let mut state = ui.data_mut(|d| d.get_temp::<State>(state_key).unwrap_or_default());
     ui.collapsing(t("Pronunciation preview"), |ui| {
-        if let Some((note, word, reading, singing)) = state.preview.show(app, ui, model) {
+        if let Some((note, word, reading, singing)) = state.preview.show(app, ui, model, true) {
             app.commit_lyric();
             state.error = app
                 .editor
