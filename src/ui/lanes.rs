@@ -2,6 +2,7 @@ mod editing;
 mod geometry;
 mod commands;
 mod selection;
+pub(crate) mod range_selection;
 mod point_drag;
 pub use commands::*;
 pub use selection::ParameterSelection;

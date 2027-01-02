@@ -44,11 +44,14 @@ pub fn parameter_active(app: &App) -> bool {
             .editor
             .active_ref()
             .is_some_and(|reference| reference.group_id == owner.group)
-        && active_lane(app).is_some_and(|lane| lane.visible && lane.foreground == owner.target)
+        && ((owner.lane == 0 && app.parameter_lane.range_revision.is_some())
+            || active_lane(app).is_some_and(|lane| lane.visible && lane.foreground == owner.target))
 }
 
 pub fn parameter_has_selection(app: &App) -> bool {
-    parameter_active(app) && capability_allowed(app) && !selected(app).is_empty()
+    parameter_active(app) && capability_allowed(app)
+        && (!selected(app).is_empty() || app.parameter_lane.range_revision.is_some()
+            && app.parameter_lane.others.values().any(|times| !times.is_empty()))
 }
 
 pub fn parameter_can_paste(app: &App) -> bool {
@@ -60,6 +63,9 @@ pub fn parameter_can_paste(app: &App) -> bool {
 }
 
 pub fn parameter_deactivate(app: &mut App) {
+    if app.parameter_lane.range_revision.is_some() {
+        parameter_clear(app);
+    }
     if matches!(
         app.gesture,
         Some(crate::ui::piano::Gesture::Parameter { .. })
@@ -70,6 +76,7 @@ pub fn parameter_deactivate(app: &mut App) {
 }
 
 pub fn parameter_clear(app: &mut App) {
+    app.parameter_lane.range_revision = None;
     app.parameter_lane.selected.clear();
     app.parameter_lane.others.clear();
     app.parameter_lane.anchor = None;
@@ -82,6 +89,7 @@ pub fn parameter_select_all(app: &mut App) {
     let Some((begin, end)) = editable_bounds(app) else {
         return;
     };
+    parameter_clear(app);
     let target = &app.parameter_lane.owner.as_ref().unwrap().target;
     app.parameter_lane.selected = app
         .editor
@@ -112,13 +120,13 @@ pub fn parameter_cut(app: &mut App, ctx: &Context) {
         return;
     }
     let points = selected(app);
-    if points.is_empty() {
-        return;
-    }
     match clipboard_text(app) {
         Ok(Some((text, count))) => {
             ctx.copy_text(text);
-            if remove(app, &points, "Cut parameter points") {
+            if app.parameter_lane.range_revision.is_some() {
+                super::range_selection::delete_points(app, "Cut parameter points");
+                app.status = format!("Cut {count} parameter points");
+            } else if remove(app, &points, "Cut parameter points") {
                 parameter_clear(app);
                 app.status = format!("Cut {count} parameter points");
             }
@@ -130,6 +138,10 @@ pub fn parameter_cut(app: &mut App, ctx: &Context) {
 
 pub fn parameter_delete(app: &mut App) {
     if !ready(app) {
+        return;
+    }
+    if app.parameter_lane.range_revision.is_some() {
+        super::range_selection::delete_points(app, "Delete parameter points");
         return;
     }
     let points = selected(app);
@@ -164,7 +176,7 @@ pub fn parameter_paste_text(app: &mut App, text: &str) {
         let Some(origin) = data.origin() else {
             return;
         };
-        let key = target.key().to_owned();
+        let key = super::script_selection::key(&target);
         let Some(curve) = data
             .parameters
             .remove(&key)
@@ -259,7 +271,7 @@ pub fn parameter_paste_text(app: &mut App, text: &str) {
 }
 
 pub fn parameter_duplicate(app: &mut App) {
-    if !ready(app) || !editable(app) {
+    if !ready(app) || !editable(app) || !app.parameter_lane.others.is_empty() {
         return;
     }
     let points = selected(app);
@@ -274,7 +286,7 @@ pub fn parameter_duplicate(app: &mut App) {
 }
 
 pub(super) fn shift_selected(app: &mut App, delta_time: i64, delta_value: f64) {
-    if !ready(app) || !editable(app) || !delta_value.is_finite() {
+    if !ready(app) || !editable(app) || !delta_value.is_finite() || !app.parameter_lane.others.is_empty() {
         return;
     }
     let points = selected(app);
@@ -357,13 +369,20 @@ fn editable(app: &App) -> bool {
 }
 
 fn clipboard_text(app: &App) -> Result<Option<(String, usize)>, String> {
-    let target=&app.parameter_lane.owner.as_ref().unwrap().target;
-    let points=selected(app);if points.is_empty(){return Ok(None);}
-    let count=points.len();let mut curve=app.editor.automation(target).cloned().unwrap_or_default();curve.points=points;
-    let offset=app.editor.active_ref().ok_or("Select a note group first.")?.blick_offset;
-    for (position,_) in &mut curve.points{*position=position.checked_add(offset).ok_or("Paste position is out of range.")?;}
-    let key=if matches!(target,crate::model::Parameter::VocalMode(_)){format!("vocalMode_{}",target.label())}else{target.key().to_owned()};
-    let data=Content{parameters:BTreeMap::from([(key,curve)]),position_set:true,..Default::default()};
+    let offset = app.editor.active_ref().ok_or("Select a note group first.")?.blick_offset;
+    let mut data = Content { position_set: true, ..Default::default() };
+    let mut count = 0;
+    for (target, times) in super::range_selection::selected_curves(app) {
+        let Some(mut curve) = app.editor.automation(&target).cloned() else { continue };
+        curve.points.retain(|(t,_)| times.contains(t));
+        if curve.points.is_empty() { continue; }
+        for (position,_) in &mut curve.points {
+            *position = position.checked_add(offset).ok_or("Paste position is out of range.")?;
+        }
+        count += curve.points.len();
+        data.parameters.insert(super::script_selection::key(&target), curve);
+    }
+    if count == 0 { return Ok(None); }
     clipboard::write(&data).map(|text|Some((text,count)))
 }
 
@@ -437,6 +456,7 @@ fn insert(app: &mut App, source: Vec<(i64, f64)>, at: i64, label: &str) {
 }
 
 pub fn can_simplify(app: &App) -> bool {
+    if parameter_active(app) && !app.parameter_lane.others.is_empty() { return false; }
     if app.editor.is_editing() || app.gesture.is_some() || app.editor.current_track().is_instrumental()
     {
         return false;

@@ -1,5 +1,8 @@
 {
   "keys": {
+    "Select All Parameters": "Select All Parameters",
+    "Select Note Parameters": "Select Note Parameters",
+    "Add Parameter Anchors": "Add Parameter Anchors",
     "Join Notes": "Join Notes",
     "Instrument X rooms": "Instrument X rooms",
     "MewSynthVX Theme": "MewSynthVX Theme",
@@ -23916,6 +23919,9 @@
       "Vocal conversion failed: {}": "Chuyển đổi giọng hát thất bại: {}"
     },
     "zh-cn": {
+      "Select All Parameters": "选择所有参数控制点",
+      "Select Note Parameters": "选择所选音符内的参数控制点",
+      "Add Parameter Anchors": "添加参数锚点",
       "Join Notes": "合并音符",
       "Instrument X rooms": "Instrument X 房间模型包",
       "MewSynthVX Theme": "MewSynthVX 主题",
@@ -27027,6 +27033,9 @@
       "Reject": "拒绝"
     },
     "zh-tw": {
+      "Select All Parameters": "選取所有參數控制點",
+      "Select Note Parameters": "選取所選音符內的參數控制點",
+      "Add Parameter Anchors": "新增參數錨點",
       "Join Notes": "合併音符",
       "Instrument X rooms": "Instrument X 空間模型套件",
       "MewSynthVX Theme": "MewSynthVX 佈景主題",

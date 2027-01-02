@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 
 #[derive(Default)]
 pub struct ParameterSelection {
+    pub(super) range_revision: Option<(EntityId, u64)>,
     pub(super) owner: Option<Owner>,
     pub(super) selected: BTreeSet<i64>,
     pub(super) others:std::collections::BTreeMap<String,BTreeSet<i64>>,
@@ -99,6 +100,9 @@ pub(super) fn editable_bounds(app: &App) -> Option<(i64, i64)> {
     (begin <= end).then_some((begin, end))
 }
 pub(super) fn reconcile(app: &mut App) {
+    if app.parameter_lane.range_revision.is_some_and(|key| key != (app.editor.instance, app.editor.revision)) {
+        super::parameter_clear(app);
+    }
     let valid = app.parameter_lane.owner.as_ref().is_some_and(|owner| {
         app.editor.track == owner.track
             && app.editor.reference == Some(owner.reference)
@@ -113,6 +117,7 @@ pub(super) fn reconcile(app: &mut App) {
         app.parameter_lane = Default::default();
         return;
     }
+    if app.parameter_lane.range_revision.is_some() { return; }
     let times: BTreeSet<_> = app
         .parameter_lane
         .owner
@@ -155,6 +160,9 @@ pub(super) fn activate(app: &mut App, lane: &Lane) {
         app.parameter_lane = Default::default();
     }
     app.parameter_lane.owner = Some(owner);
+    if app.parameter_lane.range_revision.take().is_some() {
+        app.parameter_lane.others.clear();
+    }
     app.parameter_lane.focused = true;
     app.phoneme_focus = None;
 }

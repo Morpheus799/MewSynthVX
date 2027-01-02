@@ -190,6 +190,7 @@ pub fn menus(app: &mut App, ui: &mut Ui) {
 }
 
 fn edit_menu_items(app: &mut App, ui: &mut Ui, ctx: &Context) {
+    use super::lanes::range_selection;
     if item(
         ui,
         &crate::lformat!("Undo {}", crate::i18n::message(app.editor.undo_label())),
@@ -206,6 +207,17 @@ fn edit_menu_items(app: &mut App, ui: &mut Ui, ctx: &Context) {
         edit::select_all(app);
     }
     ui.checkbox(&mut app.preferences.sync_note_parameters, crate::i18n::t("Sync Parameters with Note Movement"));
+    let enabled = range_selection::selection_available(app);
+    if item(ui, crate::i18n::t("Select All Parameters"), "Ctrl+Shift+A", enabled) {
+        range_selection::select_all_parameters(app);
+    }
+    let notes = enabled && range_selection::has_notes(app);
+    if item(ui, crate::i18n::t("Select Note Parameters"), "Ctrl+Alt+A", notes) {
+        range_selection::select_note_parameters(app);
+    }
+    if item(ui, crate::i18n::t("Add Parameter Anchors"), "", notes) {
+        range_selection::add_anchors(app);
+    }
     if item(ui, crate::i18n::t("Unselect"), "Esc", true) {
         edit::clear(app);
     }
@@ -459,6 +471,18 @@ pub fn shortcuts(app: &mut App, ctx: &Context) {
         return;
     } else if command(Key::T, Modifiers::ALT) {
         super::retakes::create(app, RetakeComponent::All);
+        return;
+    }
+    if bindings.consume_id(ctx, "select-parameters") {
+        super::lanes::range_selection::select_all_parameters(app);
+        return;
+    }
+    if bindings.consume_id(ctx, "note-parameters") {
+        super::lanes::range_selection::select_note_parameters(app);
+        return;
+    }
+    if bindings.consume_id(ctx, "parameter-anchors") {
+        super::lanes::range_selection::add_anchors(app);
         return;
     }
     if command(Key::A, ctrl) {

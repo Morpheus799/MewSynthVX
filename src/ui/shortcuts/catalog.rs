@@ -63,6 +63,9 @@ pub(crate) const ALL: &[Shortcut] = &[
         false
     ),
     shortcut!("select-all", "Edit", "Select All", A, true, false, false),
+    shortcut!("select-parameters", "Edit", "Select All Parameters", A, true, true, false),
+    shortcut!("note-parameters", "Edit", "Select Note Parameters", A, true, false, true),
+    unassigned!("parameter-anchors", "Edit", "Add Parameter Anchors"),
     shortcut!("duplicate", "Edit", "Duplicate", D, true, false, false),
     shortcut!("delete", "Edit", "Delete", delete_key(), false, false, false),
     shortcut!("lyrics", "Edit", "Insert Lyrics", L, true, false, false),

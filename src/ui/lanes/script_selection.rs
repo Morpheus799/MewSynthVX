@@ -5,7 +5,7 @@ use std::collections::{BTreeMap,BTreeSet};
 pub(super) fn key(parameter:&Parameter)->String{
     if matches!(parameter, Parameter::VocalMode(_)) {format!("vocalMode_{}",parameter.label())}else{parameter.key().into()}
 }
-fn parameter(key:&str)->Option<Parameter>{
+pub(super) fn parameter(key:&str)->Option<Parameter>{
     Parameter::ALL.into_iter().find(|p|p.key()==key).or_else(||key.starts_with("vocalMode_").then(||Parameter::VocalMode(key.into())))
 }
 pub fn script_points(app:&App)->Value{
@@ -16,6 +16,7 @@ pub fn script_points(app:&App)->Value{
     }Value::Object(result)
 }
 pub fn set_script_points(app:&mut App,value:&Value)->Result<(),String>{
+    app.parameter_lane.range_revision = None;
     let value=value.as_object().ok_or("Invalid automation selection")?;let mut points=BTreeMap::new();
     for(key,times)in value{
         let parameter=parameter(key).ok_or("Unknown selection parameter")?;
