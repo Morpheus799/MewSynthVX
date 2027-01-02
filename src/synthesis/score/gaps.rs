@@ -73,6 +73,45 @@ pub(super) fn absorb(notes: &mut [ScoreNote], seconds: f64) -> bool {
     if !short_gap(seconds) {
         return false;
     }
+    extend_previous(notes, seconds)
+}
+
+pub(super) fn join_sv1_onset(
+    notes: &mut [ScoreNote],
+    seconds: f64,
+    syllable: &[ScorePhone],
+    tree: &crate::synthesis::voice::PreparedTree,
+) -> crate::synthesis::voice::Result<bool> {
+    if !notes.last().is_some_and(|note| {
+        note.source_note_id.is_some() && note.kind != 1 && note.note_error.is_none()
+    }) {
+        return Ok(false);
+    }
+    let classes = syllable.iter().map(|phone| {
+        tree.resolve_phone_alphabet(&phone.language, &phone.token, phone.xsampa)
+            .map(|phone| phone.source_class)
+    });
+    Ok(sv1_onset_gap(seconds, classes)? && extend_previous(notes, seconds))
+}
+
+fn sv1_onset_gap<'a>(
+    seconds: f64,
+    classes: impl Iterator<Item = crate::synthesis::voice::Result<Option<&'a str>>>,
+) -> crate::synthesis::voice::Result<bool> {
+    if seconds <= 0.0 || (seconds * 1e9).round() >= 100_000_000.0 {
+        return Ok(false);
+    }
+    for (index, class) in classes.enumerate() {
+        match class? {
+            Some("silence" | "breath") => return Ok(false),
+            Some("vowel" | "diphthong") => return Ok(index > 0),
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
+fn extend_previous(notes: &mut [ScoreNote], seconds: f64) -> bool {
     let Some(last) = notes.last() else {
         return false;
     };
