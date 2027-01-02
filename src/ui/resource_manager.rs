@@ -25,7 +25,7 @@ pub(crate) fn error_label(ui: &mut Ui, value: impl Into<String>) {
     let value = crate::i18n::message(&value.into());
     ui.add(Label::new(RichText::new(value).color(Color32::from_rgb(218, 142, 126))).selectable(false).wrap());
 }
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sort {
     #[default]
     Default,
@@ -311,6 +311,7 @@ fn unified_content(app: &mut App, ui: &mut Ui) {
         Popup::from_toggle_button_response(&filter).width(180.).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             ui.checkbox(&mut app.resources.loadable_only, crate::i18n::t("Loadable only"));
         });
+        sorting(ui, &mut app.resources.sort);
     });
     search(ui, &mut app.resources.query, ui.available_width(), crate::i18n::t("Search resources"));
     ui.add_space(12.0);
@@ -322,6 +323,8 @@ fn unified_content(app: &mut App, ui: &mut Ui) {
             let mut groups: BTreeMap<VoiceProductKey, Vec<VoiceCatalogEntry>> = BTreeMap::new();
             for entry in &catalog.entries { groups.entry(entry.product_key()).or_default().push(entry.clone()); }
             for versions in groups.values_mut() { versions.sort_by_key(|entry| std::cmp::Reverse(entry.revision)); }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|(_, left), (_, right)| resource_order(&app.resources.sort, &left[0], &right[0], |entry| entry.localized_display_name(), |entry| entry.revision));
             for (product_key, versions) in groups {
                 let entry = if app.resources.scope == ResourceScope::Problems {
                     versions.iter().find(|entry| !entry.availability.is_loadable()).cloned()
@@ -343,6 +346,8 @@ fn unified_content(app: &mut App, ui: &mut Ui) {
         let mut groups: BTreeMap<String, Vec<InstrumentEntry>> = BTreeMap::new();
         for entry in &app.synthesis.instruments.catalog.entries { groups.entry(entry.selection.database_id.clone()).or_default().push(entry.clone()); }
         for versions in groups.values_mut() { versions.sort_by_key(|entry| std::cmp::Reverse(entry.selection.revision)); }
+        let mut groups: Vec<_> = groups.into_iter().collect();
+        groups.sort_by(|(_, left), (_, right)| resource_order(&app.resources.sort, &left[0], &right[0], |entry| crate::i18n::t(&entry.name), |entry| entry.selection.revision));
         for (database_id, versions) in groups {
             let entry = if app.resources.scope == ResourceScope::Problems {
                 versions.iter().find(|entry| entry.auxiliary.is_none()).cloned()
@@ -358,6 +363,26 @@ fn unified_content(app: &mut App, ui: &mut Ui) {
             if (app.resources.scope == ResourceScope::Problems && !problem) || !matches { continue; }
             instrument_card(app, ui, &entry, &versions);
         }
+        if matches!(app.resources.scope, ResourceScope::All | ResourceScope::Instruments | ResourceScope::Problems) {
+            for unavailable in &app.synthesis.instruments.catalog.unavailable {
+                let matches = query.is_empty() || unavailable.selection.database_id.to_lowercase().contains(&query);
+                if !matches || app.resources.loadable_only || (app.resources.scope == ResourceScope::Problems && unavailable.errors.is_empty()) { continue; }
+                product(ui, |ui| {
+                    ui.label(RichText::new(crate::lformat!("{} · v{}", crate::i18n::t("Unavailable instrument"), unavailable.selection.revision)).strong().color(INK));
+                    ui.weak(unavailable.selection.database_id.clone());
+                    error_label(ui, unavailable.errors.join("\n"));
+                });
+            }
+        }
+    }
+}
+
+fn resource_order<T>(sort: &Sort, left: &T, right: &T, name: impl Fn(&T) -> &str, revision: impl Fn(&T) -> crate::synthesis::voice::VoiceRevision) -> std::cmp::Ordering {
+    let names = || name(left).to_lowercase().cmp(&name(right).to_lowercase());
+    match sort {
+        Sort::NameReverse => names().reverse(),
+        Sort::Version => revision(right).cmp(&revision(left)).then_with(names),
+        _ => names(),
     }
 }
 
