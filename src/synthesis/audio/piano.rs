@@ -26,6 +26,14 @@ struct ControlState {
 }
 
 impl PianoControl {
+    /// Called by the output worker with the stream detached. A normal key-up
+    /// still plays short taps. A disconnected device must discard the strike
+    /// itself so that a new callback cannot replay a stale UI or MIDI event.
+    pub(crate) fn discard_pending(&self) {
+        let event = self.state.event.fetch_and(!HELD, Ordering::AcqRel);
+        self.state.consumed.store(event & SERIAL_MASK, Ordering::Release);
+    }
+
     pub fn set_note(&self, note: Option<u8>) {
         if let Some(note) = note {
             let _ = self

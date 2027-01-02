@@ -187,7 +187,9 @@ pub(super) fn run(
                 output.settings = next;
             }
             Ok(Command::Audition) => {
-                if output.player.is_none() && !output.waiting {
+                if output.waiting {
+                    piano.discard_pending();
+                } else if output.player.is_none() {
                     output.connect(&piano, &looping);
                 }
             }
@@ -274,6 +276,7 @@ pub(super) fn run(
         if !matches!(recovery, Recovery::Keep) {
             refresh_devices = true;
             output.detach(&published);
+            piano.discard_pending();
             if let Recovery::Wait(error) = recovery {
                 output.error = Some(error);
             } else {
@@ -283,6 +286,9 @@ pub(super) fn run(
         // Keep the replacement silent until the editor has paused transport
         // and explicitly configured the system default. Includes cold starts.
         let fallback = output.needs_default();
+        if output.waiting && !was_waiting {
+            piano.discard_pending();
+        }
         let changed =
             refresh_devices || was_waiting != output.waiting || needed_default != fallback;
         if let Ok(mut state) = published.lock() {
