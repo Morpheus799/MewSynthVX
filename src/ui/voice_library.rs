@@ -2,6 +2,7 @@ mod experiments;
 pub(crate) mod artwork;
 mod language;
 mod management;
+mod dictionaries;
 mod panel;
 mod parameters;
 pub(crate) use parameters::control as parameter_control;
@@ -34,6 +35,7 @@ use eframe::egui::*;
 pub use management::content as manager_content;
 pub use panel::show;
 pub use paths::{add_source, choose_phoneme_data};
+pub(crate) use dictionaries::choice as phoneme_choice;
 pub use selector::popup;
 
 pub fn dialogs(app: &mut App, ctx: &Context) {

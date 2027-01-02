@@ -78,6 +78,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, entry: &VoiceCatalogEntry) {
     if entry.family.is_some_and(|family| family.requires_identity()) {
         super::super::duration_model::show(app, ui, entry);
     }
+    crate::ui::voice_library::phoneme_choice(app, ui, &selection);
     if !matches!(entry.availability, VoiceAvailability::IndependentTiming) && entry
         .family
         .is_some_and(|family| family.requires_identity())

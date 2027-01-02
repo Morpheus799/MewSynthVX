@@ -446,6 +446,13 @@ impl Runtime {
         let mut settings=self.library.settings.clone();settings.phoneme_data.set(version,path);
         if settings!=self.library.settings && self.library.update(settings){self.rescan_voices();}
     }
+    pub fn replace_phoneme_data(&mut self, data: crate::synthesis::settings::PhonemeData) {
+        let mut settings = self.library.settings.clone();
+        settings.phoneme_data = data;
+        if settings != self.library.settings && self.library.update(settings) {
+            self.rescan_voices();
+        }
+    }
     pub fn set_vocoder_generation(&mut self, r3: bool) {
         let mut settings = self.library.settings.clone();
         settings.vocoder_r3 = r3;

@@ -122,7 +122,7 @@ pub fn synthesize(voice:&PreparedVoice,identity:Option<u64>,input:&OwnerInput,
                 source.voice.database_id.starts_with("flat:"),source.voice.revision)
                 .ok_or_else(||VoiceError::new(crate::i18n::t("PHONEME_DATA_REQUIRED")))?;
             let settings=crate::synthesis::settings::SynthesisSettings::load().map_err(VoiceError::new)?;
-            let conversion = settings.phone_conversion_for(target_voice.family, source.voice.revision)
+            let conversion = settings.conversion_for_voice(&source.voice.database_id, target_voice.family, source.voice.revision)
                 .map_err(VoiceError::new)?;
             let directory_version = settings.phoneme_version_for(target_voice.family, version);
             let directory = settings.require_phoneme_directory(directory_version).map_err(VoiceError::new)?;

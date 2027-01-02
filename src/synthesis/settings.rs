@@ -2,7 +2,7 @@ use super::voice::{VoiceCatalog, VoiceRevision};
 mod duration_keys;
 mod phoneme_data;
 mod phoneme_detection;
-pub use phoneme_data::{PhonemeData,PhonemeVersion};
+pub use phoneme_data::{CustomPhonemeSource, PhonemeData, PhonemeSource, PhonemeVersion};
 pub use phoneme_detection::DetectedPhonemeData;
 pub use duration_keys::VoiceDurationKeyOverride;
 use serde::{Deserialize, Serialize};

@@ -100,7 +100,11 @@ impl Runtime {
                     && entry.family.is_some_and(|family| family.requires_identity()) {
                     Some(self.library.r2_vocoder_source()?.ok_or_else(|| crate::i18n::t("VOCODER_OVERRIDE_REQUIRED").to_owned())?)
                 } else { None };
-                let dictionaries = self.library.settings.phoneme_directory(entry)
+                let dictionaries = self.library.settings.require_voice_phonemes(
+                    &entry.database_id,
+                    entry.family.ok_or(crate::i18n::t("PHONEME_DATA_REQUIRED"))?,
+                    entry.revision,
+                ).ok().map(|(path, _)| path)
                     .filter(|p| p.is_dir())
                     .ok_or(crate::i18n::t("PHONEME_DATA_REQUIRED"))?;
                 let shared=self.shared_voices.get(&key).and_then(std::sync::Weak::upgrade)
