@@ -4,7 +4,7 @@ use crate::synthesis::{
         duration::DurationStage,
     },
     voice::{
-        DURATION_ROOT_TYPE_ID, PHONETIC_MAP_TYPE_ID, PhoneSet, PreparedModule, PreparedTree,
+        DurationConfiguration, PHONETIC_MAP_TYPE_ID, PhoneSet, PreparedModule, PreparedTree,
         PreparedVoice, Result, TensorStorage, VoiceFamily,
     },
 };
@@ -58,7 +58,7 @@ pub(super) fn matches(voice: &PreparedVoice, duration: &PreparedTree) -> Result<
     let pitch = voice.model("f0")?;
     match voice.family {
         VoiceFamily::Sv2 => {
-            if root.type_id != DURATION_ROOT_TYPE_ID || root.children.len() != 14 {
+            if !DurationConfiguration::is_root(root.type_id) || root.children.len() != 14 {
                 return Ok(false);
             }
             let conditioning = duration.tensor(root.children[1])?;
