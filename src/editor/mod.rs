@@ -209,6 +209,9 @@ impl Editor {
     }
     pub fn finish(&mut self) {
         self.performance_edit = None;
+        if let Some(before) = self.history.pending_project() {
+            self.project.preserve_track_order(before);
+        }
         if self.history.finish(&self.project) {
             self.revision += 1;
             self.reconcile();

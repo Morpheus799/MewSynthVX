@@ -1,7 +1,7 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::{BTreeMap, HashMap, HashSet}, sync::Arc};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -373,6 +373,9 @@ pub struct Project {
     #[serde(default)]
     pub library: Vec<Group>,
     pub tracks: Vec<Track>,
+    /// Retain native file order independently of display order.
+    #[serde(skip)]
+    pub(crate) source_track_order: Vec<EntityId>,
     pub render_config: Extra,
     #[serde(
         default,
@@ -391,6 +394,7 @@ impl Default for Project {
             time: TimeAxis::default(),
             library: Vec::new(),
             tracks: vec![Track::new(0)],
+            source_track_order: Vec::new(),
             render_config: BTreeMap::from([
                 ("destination".into(), json!("./")),
                 ("audioFormat".into(), json!("wav")),
@@ -408,6 +412,65 @@ impl Default for Project {
     }
 }
 impl Project {
+    pub(crate) fn arrange_loaded_tracks(&mut self) {
+        if self.tracks.is_sorted_by_key(|t| t.disp_order) {
+            return;
+        }
+        self.source_track_order = self.tracks.iter().map(|t| t.id).collect();
+        self.tracks.sort_by_key(|t| t.disp_order);
+    }
+
+    pub(crate) fn order_track_rows<T>(&self, rows: &mut [T], id: impl Fn(&T) -> EntityId) {
+        if !self.source_track_order.is_empty() {
+            let ranks: HashMap<_, _> = self.source_track_order.iter().copied()
+                .enumerate().map(|(i, id)| (id, i)).collect();
+            rows.sort_by_cached_key(|row| ranks.get(&id(row)).copied().unwrap_or(usize::MAX));
+        }
+    }
+
+    pub fn preserve_track_order(&mut self, before: &Project) {
+        if self.source_track_order != before.source_track_order {
+            return;
+        }
+        if self.tracks.len() >= before.tracks.len()
+            && self.tracks.iter().zip(&before.tracks).all(|(a, b)| a.id == b.id)
+        {
+            if !self.source_track_order.is_empty() {
+                self.source_track_order.extend(self.tracks[before.tracks.len()..].iter().map(|t| t.id));
+            }
+            return;
+        }
+        let mut remaining: HashSet<_> = self.tracks.iter().map(|t| t.id).collect();
+        let mut order = Vec::with_capacity(self.tracks.len());
+        for id in before.source_track_order.iter().copied().chain(before.tracks.iter().map(|t| t.id)) {
+            if remaining.remove(&id) { order.push(id); }
+        }
+        order.extend(self.tracks.iter().map(|t| t.id).filter(|id| remaining.contains(id)));
+        if order.iter().copied().eq(self.tracks.iter().map(|t| t.id)) {
+            self.source_track_order.clear();
+        } else {
+            self.source_track_order = order;
+        }
+    }
+
+    pub fn append_imported_tracks(&mut self, incoming: &mut Project) {
+        let remember = !self.source_track_order.is_empty() || !incoming.source_track_order.is_empty();
+        let mut ids = Vec::new();
+        for track in &mut incoming.tracks {
+            let old = std::mem::replace(&mut track.id, new_id());
+            if remember { ids.push((old, track.id)); }
+        }
+        if remember {
+            incoming.order_track_rows(&mut ids, |&(id, _)| id);
+            if self.source_track_order.is_empty() {
+                self.source_track_order.extend(self.tracks.iter().map(|t| t.id));
+            }
+            self.source_track_order.extend(ids.into_iter().map(|(_, id)| id));
+        }
+        self.tracks.append(&mut incoming.tracks);
+        incoming.source_track_order.clear();
+    }
+
     pub fn group(&self, id: &str) -> Option<&Group> {
         self.library
             .iter()

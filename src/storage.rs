@@ -170,7 +170,7 @@ fn decode_project(bytes: &[u8], path: &Path, format: ProjectFormat) -> Result<Lo
             clip.path = base.parent().unwrap().join(&clip.path);
         }
     }
-    project.tracks.sort_by_key(|t| t.disp_order);
+    project.arrange_loaded_tracks();
     for group in project
         .library
         .iter_mut()
@@ -240,6 +240,7 @@ fn encode_project_bytes(
     } else if format == ProjectFormat::Ixp {
         instrument::encode(&ordered)?
     } else {
+        project.order_track_rows(&mut ordered.tracks, |t| t.id);
         serde_json::to_vec_pretty(&ordered).map_err(|e| e.to_string())?
     };
     if bytes.len() > 64 * 1024 * 1024 {
