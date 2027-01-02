@@ -30,6 +30,9 @@ pub struct InstrumentKeyOverride {
     pub value: u64,
 }
 impl InstrumentSettings {
+    pub fn unavailable_reason(&self) -> &'static str {
+        crate::i18n::t("Instrument auxiliary model is not installed in the selected version directory")
+    }
     pub fn can_render(&self, entry: &super::Entry) -> bool {
         if self.local_performance {
             super::controller::installed()

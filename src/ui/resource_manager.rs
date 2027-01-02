@@ -10,6 +10,7 @@ use super::{
     icons::{Icon, IconButton},
     theme::*,
 };
+use crate::app::App;
 use eframe::egui::*;
 pub const SURFACE: Color32 = Color32::from_rgb(27, 27, 27);
 pub const CARD: Color32 = Color32::from_rgb(38, 38, 38);
@@ -242,4 +243,99 @@ pub fn action_button(ui: &mut Ui, label: &str, size: Vec2, enabled: bool, outlin
     .stroke(Stroke::new(0.8, if enabled { ACCENT } else { BORDER() }));
     let fill = if !enabled || outline { CARD } else { ACCENT };
     super::prompt::action_button(ui, button, size, enabled, fill)
+}
+
+pub(crate) fn unified_dialogs(app: &mut App, ctx: &Context) {
+    if app.instrument_manager {
+        app.instrument_manager = false;
+        app.resources.open(ResourceScope::Instruments);
+    } else if app.voice_manager {
+        app.voice_manager = false;
+        app.resources.open(ResourceScope::Voices);
+    }
+    if !app.resources.open { return; }
+    let close = dialog(
+        ctx,
+        "unified-resource-manager",
+        app,
+        |app, ui, rect| {
+            let action = header(ui, rect, crate::i18n::t("Close Product Manager"));
+            if action.resources {
+                crate::ui::settings::open_resources(app, ui.ctx());
+            }
+            action.close || action.resources
+        },
+        |app, ui| unified_content(app, ui),
+    );
+    if close { app.resources.close(); }
+}
+
+fn unified_content(app: &mut App, ui: &mut Ui) {
+    toolbar_style(ui);
+    ui.horizontal(|ui| {
+        ui.label(crate::i18n::t("Resources"));
+        for (scope, label) in [
+            (ResourceScope::All, "All"),
+            (ResourceScope::Voices, "Voices"),
+            (ResourceScope::Instruments, "Instruments"),
+            (ResourceScope::Problems, "Problems"),
+        ] {
+            if ui.selectable_label(app.resources.scope == scope, crate::i18n::t(label)).clicked() {
+                app.resources.scope = scope;
+            }
+        }
+    });
+    search(ui, &mut app.resources.query, ui.available_width(), crate::i18n::t("Search resources"));
+    ui.add_space(12.0);
+    let query = app.resources.query.trim().to_lowercase();
+    let show_voices = matches!(app.resources.scope, ResourceScope::All | ResourceScope::Voices | ResourceScope::Problems);
+    let show_instruments = matches!(app.resources.scope, ResourceScope::All | ResourceScope::Instruments | ResourceScope::Problems);
+    if show_voices {
+        if let Some(catalog) = app.synthesis.library.catalog() {
+            let entries: Vec<_> = catalog.entries.iter().filter(|entry| {
+                let problem = !entry.availability.is_loadable();
+                let name = entry.localized_display_name().to_lowercase();
+                (app.resources.scope != ResourceScope::Problems || problem)
+                    && (query.is_empty() || name.contains(&query) || entry.database_id.to_lowercase().contains(&query))
+            }).cloned().collect();
+            for entry in entries {
+                product(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(format!("{} · v{}", entry.localized_display_name(), entry.revision));
+                        if !entry.availability.is_loadable() {
+                            error_label(ui, entry.availability.reason().unwrap_or_else(|| crate::i18n::t("Unavailable")));
+                        } else if ui.button(crate::i18n::t("Load Voice")).clicked() {
+                            app.load_voice_product(entry.selection());
+                        }
+                    });
+                    ui.weak(format!("{} · {}", crate::ui::voice_library::family_name(&entry), entry.localized_vendor()));
+                });
+            }
+        }
+    }
+    if show_instruments {
+        let entries: Vec<_> = app.synthesis.instruments.catalog.entries.iter().filter(|entry| {
+            let problem = entry.auxiliary.is_none();
+            let name = entry.name.to_lowercase();
+            (app.resources.scope != ResourceScope::Problems || problem)
+                && (query.is_empty() || name.contains(&query) || entry.selection.database_id.to_lowercase().contains(&query))
+        }).cloned().collect();
+        for entry in entries {
+            product(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(format!("{} · v{}", entry.name, entry.selection.revision));
+                    if entry.auxiliary.is_some() {
+                        if ui.button(crate::i18n::t("Load Instrument")).clicked() {
+                            if let Err(error) = app.editor.load_instrument_product(&entry) {
+                                app.error = Some(error);
+                            }
+                        }
+                    } else {
+                        error_label(ui, app.synthesis.library.settings.instruments.unavailable_reason());
+                    }
+                });
+                ui.weak(entry.vendor.clone());
+            });
+        }
+    }
 }

@@ -46,7 +46,7 @@ fn selected_entry(app: &App) -> Option<&VoiceCatalogEntry> {
     app.synthesis.library.entry(&app.voice_selection()?)
 }
 
-fn family_name(entry: &VoiceCatalogEntry) -> &'static str {
+pub(crate) fn family_name(entry: &VoiceCatalogEntry) -> &'static str {
     match entry.family {
         Some(VoiceFamily::R1Std) => "R1 STD",
         Some(VoiceFamily::R2Std) => "R2 STD",

@@ -29,6 +29,14 @@ pub enum VoiceAvailability {
     IndependentTiming,
     Unsupported(String),
 }
+impl VoiceAvailability {
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Loadable | Self::IndependentTiming => None,
+            Self::Unsupported(reason) => Some(reason),
+        }
+    }
+}
 
 impl VoiceAvailability {
     pub fn is_loadable(&self) -> bool {
