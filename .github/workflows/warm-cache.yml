@@ -1,0 +1,41 @@
+name: Warm release Rust cache
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'rust-toolchain.toml'
+      - '.github/actions/package/action.yml'
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Select all for Windows x64 and macOS arm64, or warm one platform individually
+        type: choice
+        default: all
+        options: [all, windows-2025, macos-arm64]
+permissions:
+  contents: read
+concurrency:
+  group: warm-release-cache-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  warm-windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows-2025'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/package
+        with:
+          platform: windows-2025
+          profile: release
+          skip_package: 'true'
+
+  warm-macos:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos-arm64'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/package
+        with:
+          platform: macos-arm64
+          profile: release
+          skip_package: 'true'
