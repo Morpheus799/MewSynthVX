@@ -12,7 +12,7 @@ use eframe::egui::*;
 /// Notes panel header height in pixels.
 pub(in crate::ui) const HEIGHT: f32 = 66.0;
 
-fn neighbor(app: &App, direction: isize) -> Option<EntityId> {
+pub(in crate::ui) fn neighbor(app: &App, direction: isize) -> Option<EntityId> {
     if app.editor.is_editing() {
         return None;
     }

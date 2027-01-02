@@ -7,6 +7,7 @@ use eframe::egui::*;
 
 mod cards;
 mod header;
+pub(in crate::ui) use header::neighbor;
 mod takes;
 pub(in crate::ui) use header::{HEIGHT as HEADER_HEIGHT, show as show_header};
 use cards::show as cards;

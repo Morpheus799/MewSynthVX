@@ -13,6 +13,7 @@ mod manager_card;
 mod removal;
 mod mixer;
 mod note;
+pub(super) use note::neighbor as neighbor_note;
 pub mod rewrite;
 mod panel;
 mod selector;

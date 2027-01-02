@@ -1,5 +1,6 @@
 pub(crate) mod edit;
 mod file;
+mod additional;
 mod project;
 mod transport;
 mod menu;
@@ -238,6 +239,7 @@ fn edit_menu_items(app: &mut App, ui: &mut Ui, ctx: &Context) {
 }
 
 fn view_menu_items(app: &mut App, ui: &mut Ui) {
+    ui.checkbox(&mut app.preferences.show_other_tracks, crate::i18n::t("Show Notes from Other Tracks"));
     ui.checkbox(&mut app.show_time_tracks, crate::i18n::t("Show Tempo and Time Signature Tracks"));
     if ui
         .checkbox(&mut app.view.arrangement_collapsed, crate::i18n::t("Collapse Arrangement"))
@@ -350,13 +352,16 @@ fn modify_menu_items(app: &mut App, ui: &mut Ui) {
     if item(ui, crate::i18n::t("Unlink Group"), "", edit::can_unlink_groups(app)) {
         edit::unlink_groups(app);
     }
-    let can_split_unison = !app.editor.is_editing()
-        && app.editor.unison_split_count().is_ok_and(|count| count > 1)
-        && app.voice_inventory().and_then(|voice| voice.configuration.as_ref())
-            .is_some_and(|config| config.family == crate::synthesis::voice::VoiceFamily::Sv2);
-    if item(ui, crate::i18n::t("Split Unison into Tracks"), "", can_split_unison) {
+    if item(ui, crate::i18n::t("Split Unison into Tracks"), "", can_split_unison(app)) {
         super::unison_split::open(app);
     }
+}
+
+fn can_split_unison(app: &App) -> bool {
+    !app.editor.is_editing()
+        && app.editor.unison_split_count().is_ok_and(|count| count > 1)
+        && app.voice_inventory().and_then(|voice| voice.configuration.as_ref())
+            .is_some_and(|config| config.family == crate::synthesis::voice::VoiceFamily::Sv2)
 }
 
 fn auto_process_menu_items(app: &mut App, ui: &mut Ui) {
@@ -434,6 +439,7 @@ pub fn shortcuts(app: &mut App, ctx: &Context) {
         }
         return;
     }
+    if additional::dispatch(app, ctx) { return; }
     if !app.host.is_plugin(){
         if command(Key::Tab,shift){app.cycle_tab(true);return}
         if command(Key::Tab,ctrl){app.cycle_tab(false);return}

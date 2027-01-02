@@ -5,6 +5,7 @@ use crate::{
 use eframe::egui::{Rect, Stroke, Ui};
 
 pub(super) fn draw(app: &App, ui: &Ui, canvas: Rect) {
+    if !app.preferences.show_other_tracks { return; }
     for track in &app.editor.project.tracks {
         if track.id == app.editor.track
             || track.is_instrumental()
