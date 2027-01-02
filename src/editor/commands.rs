@@ -33,7 +33,7 @@ impl Editor {
         self.begin("Delete Note");
         let selected = self.selected.clone();
         if let Some(group) = self.group_mut() {
-            group.notes.retain(|n| !selected.contains(&n.id));
+            super::note_links::delete(&mut group.notes, &selected);
         }
         self.selected.clear();
         self.finish();

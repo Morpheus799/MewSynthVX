@@ -213,17 +213,18 @@ impl Editor {
             };
             let delta = reference.blick_offset - begin;
             let visible = reference.blick_absolute_begin..self.reference_end(reference);
+            let first = merged.notes.len();
             for note in &group.notes {
                 let Some((start, stop)) = reference.note_range(note) else {
                     continue;
                 };
                 let mut copy = note.clone();
-                copy.renew_identity();
                 copy.onset = start - begin;
                 copy.duration = stop - start;
                 copy.pitch = (note.pitch + reference.pitch_offset).clamp(0, 127);
                 merged.notes.push(copy);
             }
+            super::note_links::renew(&mut merged.notes[first..]);
             let inside = |position: i64| visible.contains(&(position + reference.blick_offset));
             for (target, source) in [(&mut curves, &group.parameters), (&mut modes, &group.vocal_modes)] {
                 for (key, automation) in source {

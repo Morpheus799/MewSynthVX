@@ -55,7 +55,7 @@ impl Editor {
             let old = group.uuid.clone();
             group.uuid = uuid::Uuid::new_v4().to_string();
             ids.insert(old, group.uuid.clone());
-            group.notes.iter_mut().for_each(crate::model::Note::renew_identity);
+            super::note_links::renew(&mut group.notes);
         }
         let start = self.project.tracks.len();
         for (index, track) in project.tracks.iter_mut().enumerate() {

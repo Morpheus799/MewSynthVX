@@ -149,9 +149,7 @@ pub(super) fn start_gesture(
             app.editor.group().map(|group|Box::new(crate::editor::note_movement::NoteMovement::capture(group,&selected,duplicating)))
         }else{None};
         if duplicating {
-            for n in &mut selected {
-                n.renew_identity();
-            }
+            crate::editor::note_links::renew(&mut selected);
             app.editor.selected = selected.iter().map(|n| n.id).collect();
             app.editor
                 .group_mut()

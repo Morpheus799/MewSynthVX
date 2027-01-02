@@ -365,6 +365,11 @@ fn interaction(
         update_gesture(app, ui, canvas);
     }
     if response.drag_stopped_by(PointerButton::Primary) {
+        if let Some(super::Gesture::Notes { notes, .. }) = &app.gesture
+            && let Some(group) = app.editor.group_mut()
+        {
+            crate::editor::note_links::finish_drag(&mut group.notes, notes);
+        }
         app.editor.finish();
         app.gesture = None;
     }

@@ -61,6 +61,12 @@ impl Editor {
                 let mut right = Note::new(local, note.duration - left_duration, note.pitch);
                 right.lyrics = "-".into();
                 right.musical_type.clone_from(&note.musical_type);
+                super::note_links::disconnect(note);
+                for key in ["muted", "articulationsFixed"] {
+                    if let Some(value) = note.attributes.get(key) {
+                        right.attributes.insert(key.into(), value.clone());
+                    }
+                }
                 note.duration = left_duration;
                 continuations.push(right);
             }

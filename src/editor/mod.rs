@@ -28,6 +28,7 @@ mod note_extraction;
 pub use note_extraction::build_extracted_vocal_track;
 mod note_properties;
 mod note_split;
+pub(crate) mod note_links;
 pub mod ornament;
 mod parameter_tools;
 mod performance;
