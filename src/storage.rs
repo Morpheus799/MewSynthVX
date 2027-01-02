@@ -138,8 +138,18 @@ fn decode_project(bytes: &[u8], path: &Path, format: ProjectFormat) -> Result<Lo
             return Err(crate::lformat!("Supported SVP versions: 113–{}. File version: {}.", SVP_VERSION, project.version));
         }
         ProjectFormat::Svp => {
+            if project.version <= SV1_VERSION_MAX {
+                sv1_migration::normalize_database_alphabets(&mut project);
+            }
             if project.version < 203 { phoneme_migration::mark(&mut project); }
-            for track in &mut project.tracks { track.rocoflex = None; }
+            for track in &mut project.tracks {
+                track.rocoflex = None;
+                for reference in std::iter::once(&mut track.main_ref).chain(&mut track.groups) {
+                    if reference.blick_absolute_begin < 0 {
+                        reference.blick_absolute_begin = reference.blick_offset;
+                    }
+                }
+            }
             for dictionary in project.dictionaries.values_mut() { dictionary.model = None; }
         }
         ProjectFormat::Ixp|ProjectFormat::Tlp|ProjectFormat::Tlpx => {}
