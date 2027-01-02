@@ -1,5 +1,7 @@
 mod category;
+mod catalog;
 mod state;
+pub(crate) use catalog::{ResourceDescriptor, ResourceItem};
 pub(crate) use state::{ResourceKey, ResourceManagerState, ResourceScope};
 pub use category::{Category, dialogs, search_products};
 
