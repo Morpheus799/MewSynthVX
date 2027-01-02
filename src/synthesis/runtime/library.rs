@@ -14,6 +14,7 @@ pub struct VoiceLibrary {
     pub settings: SynthesisSettings,
     pub dictionary_sources: Result<Vec<PathBuf>, String>,
     pub dictionary_revision: u64,
+    pub catalog_revision: u64,
     dictionary_catalog: Option<std::sync::Arc<dictionaries::Catalog>>,
     dictionary_scan: Option<Receiver<dictionaries::Catalog>>,
     dictionary_scan_error: Option<String>,
@@ -104,6 +105,7 @@ impl VoiceLibrary {
             settings,
             dictionary_sources: dictionaries::sources(),
             dictionary_revision: 0,
+            catalog_revision: 0,
             dictionary_catalog: None,
             dictionary_scan: None,
             dictionary_scan_error: None,
@@ -135,7 +137,7 @@ impl VoiceLibrary {
     pub(crate) fn snapshot(&self) -> Self {
         Self {
             settings:self.settings.clone(), dictionary_sources:self.dictionary_sources.clone(),
-            dictionary_revision:self.dictionary_revision, dictionary_catalog:self.dictionary_catalog.clone(),
+            dictionary_revision:self.dictionary_revision, catalog_revision:self.catalog_revision, dictionary_catalog:self.dictionary_catalog.clone(),
             dictionary_scan:None, dictionary_scan_error:self.dictionary_scan_error.clone(),
             catalog:self.catalog.clone(), scan:None, catalog_error:self.catalog_error.clone(),
             settings_error:self.settings_error.clone(), invalid_settings:self.invalid_settings,
@@ -243,6 +245,7 @@ impl VoiceLibrary {
         self.catalog.as_ref()?.entry(selection)
     }
     fn rescan(&mut self, repaint: eframe::egui::Context) {
+        self.catalog_revision = self.catalog_revision.wrapping_add(1);
 
         self.scan = None;
         self.catalog = None;

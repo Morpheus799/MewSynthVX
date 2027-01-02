@@ -1,4 +1,6 @@
 mod category;
+mod state;
+pub(crate) use state::{ResourceKey, ResourceManagerState, ResourceScope};
 pub use category::{Category, dialogs, search_products};
 
 use super::{

@@ -215,6 +215,7 @@ impl Drop for Job {
 #[derive(Default)]
 pub struct Instruments {
     pub catalog: Catalog,
+    pub catalog_revision: u64,
     pub scan_error: Option<String>,
     pub errors: BTreeMap<u64, String>,
     pub outputs: BTreeMap<u64, Output>,
@@ -357,6 +358,7 @@ impl Instruments {
         self.scan_started = true;
         self.reset();
         self.catalog = Catalog::default();
+        self.catalog_revision = self.catalog_revision.wrapping_add(1);
         self.scan_error = None;
         let settings = self.settings.clone();
         let ctx = ctx.clone();
@@ -394,7 +396,10 @@ impl Instruments {
             self.scan = None;
             self.sync_needed = true;
             match result {
-                Ok(c) => self.catalog = c,
+                Ok(c) => {
+                    self.catalog = c;
+                    self.catalog_revision = self.catalog_revision.wrapping_add(1);
+                },
                 Err(e) => self.scan_error = Some(e),
             };
             changed = true;

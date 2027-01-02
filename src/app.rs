@@ -84,6 +84,7 @@ pub struct App {
     /// GPU of the main window, shared with offscreen rendering.
     pub gpu: Option<eframe::egui_wgpu::RenderState>,
     pub voice_manager: bool,
+    pub(crate) resources: ui::resource_manager::ResourceManagerState,
     pub instrument_manager: bool,
     pub library_install: library_install::LibraryInstall,
     pub first_run: Option<FirstRun>,
@@ -163,7 +164,7 @@ impl App {
             || self.rename.is_some() || self.project_import.is_some() || self.midi_import.is_some()
             || self.audio_drag.is_some() || self.audio_import.is_some() || self.dropped_project.is_some()
             || self.bpm_edit.is_some() || self.time_edit.is_some() || self.settings || self.about || self.updater.visible()
-            || self.voice_manager || self.instrument_manager || self.instrument_mixer || self.unison_split.is_some() || self.modify_dialog.is_some()
+            || self.resources.open || self.voice_manager || self.instrument_manager || self.instrument_mixer || self.unison_split.is_some() || self.modify_dialog.is_some()
             || self.control_presets.is_naming() || self.preset_library.is_naming()
             || self.synthesis.context_import.dialog.is_some() || self.rocoflex.owns_keyboard(ctx)
             || self.error.is_some() || self.scripts.has_dialog() || Popup::is_any_open(ctx)
@@ -304,6 +305,7 @@ impl App {
             appearance: Default::default(),
             gpu: gpu.clone(),
             voice_manager: false,
+            resources: Default::default(),
             instrument_manager: false,
             library_install: Default::default(),
             first_run: None,
@@ -824,7 +826,7 @@ impl App {
         self.poll_library_install();
         self.poll_first_run();
         let dropped=ctx.input(|i|i.raw.dropped_files.iter().map(|f|f.path().to_path_buf()).collect::<Vec<_>>());
-        if (self.voice_manager || self.instrument_manager) && !dropped.is_empty() {
+        if (self.resources.open || self.voice_manager || self.instrument_manager) && !dropped.is_empty() {
             self.install_library_files(dropped, &ctx);
         } else if !self.rocoflex.owns_drop(&ctx) && let Some(path)=dropped.first() {
             if !self.host.is_plugin() && dropped.len()>1 && dropped.iter().all(|p| storage::ProjectFormat::from_path(p).is_some() || mewsynthvx::project_import::supports(p)) {
