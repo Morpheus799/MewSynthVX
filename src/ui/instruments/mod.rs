@@ -11,6 +11,7 @@ pub use articulation::toolbar as articulation_toolbar;
 mod manager;
 mod manager_card;
 mod removal;
+pub(crate) use removal::request as request_removal;
 mod mixer;
 mod note;
 pub(super) use note::neighbor as neighbor_note;
@@ -18,6 +19,7 @@ pub mod rewrite;
 mod panel;
 mod selector;
 mod settings;
+pub(crate) use settings::version as show_settings_version;
 pub mod visuals;
 use crate::{
     app::App,

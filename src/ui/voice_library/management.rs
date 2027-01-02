@@ -4,6 +4,11 @@ mod details;
 mod feedback;
 mod toolbar;
 mod filters;
+pub(crate) use cards::request_removal;
+
+pub(crate) fn show_details(app: &mut App, ui: &mut Ui, entry: &crate::synthesis::voice::VoiceCatalogEntry) {
+    details::show(app, ui, entry);
+}
 
 use super::{error_label, paths, text};
 use crate::{app::App, ui::theme::*};

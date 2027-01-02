@@ -1,7 +1,6 @@
 mod category;
 mod catalog;
 mod state;
-pub(crate) use catalog::{ResourceDescriptor, ResourceItem};
 pub(crate) use state::{ResourceKey, ResourceManagerState, ResourceScope};
 pub use category::{Category, dialogs, search_products};
 
@@ -11,7 +10,12 @@ use super::{
     theme::*,
 };
 use crate::app::App;
+use crate::synthesis::{
+    instruments::Entry as InstrumentEntry,
+    voice::{VoiceCatalogEntry, VoiceProductKey},
+};
 use eframe::egui::*;
+use std::collections::BTreeMap;
 pub const SURFACE: Color32 = Color32::from_rgb(27, 27, 27);
 pub const CARD: Color32 = Color32::from_rgb(38, 38, 38);
 pub const ACCENT: Color32 = Color32::from_rgb(120, 214, 24);
@@ -231,6 +235,13 @@ pub fn details_action(ui: &mut Ui, expanded: &mut Option<String>, database_id: &
         ui.close();
     }
 }
+fn resource_details_button(ui: &mut Ui, expanded: &mut Option<ResourceKey>, key: ResourceKey) {
+    let open = expanded.as_ref() == Some(&key);
+    if ui.button(crate::i18n::t(if open { "Hide Details" } else { "Details and Diagnostics" })).clicked() {
+        *expanded = if open { None } else { Some(key) };
+        ui.close();
+    }
+}
 pub fn action_button(ui: &mut Ui, label: &str, size: Vec2, enabled: bool, outline: bool) -> Response {
     let button = Button::new(RichText::new(label).size(13.).color(if !enabled {
         MUTED()
@@ -272,6 +283,18 @@ pub(crate) fn unified_dialogs(app: &mut App, ctx: &Context) {
 
 fn unified_content(app: &mut App, ui: &mut Ui) {
     toolbar_style(ui);
+    let problem_count = catalog::items(app).into_iter().filter(|item| item.is_problem()).count();
+    if app.resources.scope == ResourceScope::All && problem_count > 0 {
+        Frame::new().fill(Color32::from_rgb(73, 48, 42)).corner_radius(6).inner_margin(10.).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(crate::i18n::t("Some resources need attention."));
+                if ui.button(crate::lformat!("{} ({problem_count})", crate::i18n::t("Show Problems"))).clicked() {
+                    app.resources.scope = ResourceScope::Problems;
+                }
+            });
+        });
+        ui.add_space(8.);
+    }
     ui.horizontal(|ui| {
         ui.label(crate::i18n::t("Resources"));
         for (scope, label) in [
@@ -284,6 +307,10 @@ fn unified_content(app: &mut App, ui: &mut Ui) {
                 app.resources.scope = scope;
             }
         }
+        let filter = ui.button(crate::i18n::t("Filter"));
+        Popup::from_toggle_button_response(&filter).width(180.).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+            ui.checkbox(&mut app.resources.loadable_only, crate::i18n::t("Loadable only"));
+        });
     });
     search(ui, &mut app.resources.query, ui.available_width(), crate::i18n::t("Search resources"));
     ui.add_space(12.0);
@@ -292,50 +319,148 @@ fn unified_content(app: &mut App, ui: &mut Ui) {
     let show_instruments = matches!(app.resources.scope, ResourceScope::All | ResourceScope::Instruments | ResourceScope::Problems);
     if show_voices {
         if let Some(catalog) = app.synthesis.library.catalog() {
-            let entries: Vec<_> = catalog.entries.iter().filter(|entry| {
+            let mut groups: BTreeMap<VoiceProductKey, Vec<VoiceCatalogEntry>> = BTreeMap::new();
+            for entry in &catalog.entries { groups.entry(entry.product_key()).or_default().push(entry.clone()); }
+            for versions in groups.values_mut() { versions.sort_by_key(|entry| std::cmp::Reverse(entry.revision)); }
+            for (product_key, versions) in groups {
+                let entry = if app.resources.scope == ResourceScope::Problems {
+                    versions.iter().find(|entry| !entry.availability.is_loadable()).cloned()
+                } else { select_voice_version(app, &product_key, &versions) };
+                let Some(entry) = entry else { continue; };
                 let problem = !entry.availability.is_loadable();
-                let name = entry.localized_display_name().to_lowercase();
-                (app.resources.scope != ResourceScope::Problems || problem)
-                    && (query.is_empty() || name.contains(&query) || entry.database_id.to_lowercase().contains(&query))
-            }).cloned().collect();
-            for entry in entries {
-                product(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(format!("{} · v{}", entry.localized_display_name(), entry.revision));
-                        if !entry.availability.is_loadable() {
-                            error_label(ui, entry.availability.reason().unwrap_or_else(|| crate::i18n::t("Unavailable")));
-                        } else if ui.button(crate::i18n::t("Load Voice")).clicked() {
-                            app.load_voice_product(entry.selection());
-                        }
-                    });
-                    ui.weak(format!("{} · {}", crate::ui::voice_library::family_name(&entry), entry.localized_vendor()));
-                });
+                if app.resources.loadable_only && problem { continue; }
+                let matches = query.is_empty()
+                    || entry.localized_display_name().to_lowercase().contains(&query)
+                    || entry.localized_vendor().to_lowercase().contains(&query)
+                    || entry.database_id.to_lowercase().contains(&query)
+                    || entry.languages.iter().any(|language| language.to_lowercase().contains(&query));
+                if (app.resources.scope == ResourceScope::Problems && !problem) || !matches { continue; }
+                voice_card(app, ui, &entry, &versions);
             }
         }
     }
     if show_instruments {
-        let entries: Vec<_> = app.synthesis.instruments.catalog.entries.iter().filter(|entry| {
+        let mut groups: BTreeMap<String, Vec<InstrumentEntry>> = BTreeMap::new();
+        for entry in &app.synthesis.instruments.catalog.entries { groups.entry(entry.selection.database_id.clone()).or_default().push(entry.clone()); }
+        for versions in groups.values_mut() { versions.sort_by_key(|entry| std::cmp::Reverse(entry.selection.revision)); }
+        for (database_id, versions) in groups {
+            let entry = if app.resources.scope == ResourceScope::Problems {
+                versions.iter().find(|entry| entry.auxiliary.is_none()).cloned()
+            } else { select_instrument_version(app, &database_id, &versions) };
+            let Some(entry) = entry else { continue; };
             let problem = entry.auxiliary.is_none();
-            let name = entry.name.to_lowercase();
-            (app.resources.scope != ResourceScope::Problems || problem)
-                && (query.is_empty() || name.contains(&query) || entry.selection.database_id.to_lowercase().contains(&query))
-        }).cloned().collect();
-        for entry in entries {
-            product(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(format!("{} · v{}", entry.name, entry.selection.revision));
-                    if entry.auxiliary.is_some() {
-                        if ui.button(crate::i18n::t("Load Instrument")).clicked() {
-                            if let Err(error) = app.editor.load_instrument_product(&entry) {
-                                app.error = Some(error);
-                            }
-                        }
-                    } else {
-                        error_label(ui, app.synthesis.library.settings.instruments.unavailable_reason());
-                    }
-                });
-                ui.weak(entry.vendor.clone());
-            });
+            if app.resources.loadable_only && problem { continue; }
+            let matches = query.is_empty()
+                || entry.name.to_lowercase().contains(&query)
+                || crate::i18n::t(&entry.name).to_lowercase().contains(&query)
+                || entry.vendor.to_lowercase().contains(&query)
+                || database_id.to_lowercase().contains(&query);
+            if (app.resources.scope == ResourceScope::Problems && !problem) || !matches { continue; }
+            instrument_card(app, ui, &entry, &versions);
         }
     }
+}
+
+fn select_voice_version(app: &App, key: &VoiceProductKey, versions: &[VoiceCatalogEntry]) -> Option<VoiceCatalogEntry> {
+    if let Some(selection) = app.resources.selected_voice_versions.get(key)
+        && let Some(entry) = versions.iter().find(|entry| entry.selection() == *selection) { return Some(entry.clone()); }
+    if let Some(selection) = app.voice_selection()
+        && let Some(entry) = versions.iter().find(|entry| entry.selection() == selection) { return Some(entry.clone()); }
+    versions.iter().find(|entry| entry.availability.is_loadable()).or_else(|| versions.first()).cloned()
+}
+
+fn select_instrument_version(app: &App, database_id: &str, versions: &[InstrumentEntry]) -> Option<InstrumentEntry> {
+    if let Some(revision) = app.resources.selected_instrument_versions.get(database_id)
+        && let Some(entry) = versions.iter().find(|entry| &entry.selection.revision == revision) { return Some(entry.clone()); }
+    if let Some(entry) = crate::ui::instruments::current(app)
+        && entry.selection.database_id == database_id
+        && let Some(version) = versions.iter().find(|version| version.selection == entry.selection) { return Some(version.clone()); }
+    versions.iter().find(|entry| entry.auxiliary.is_some()).or_else(|| versions.first()).cloned()
+}
+
+fn voice_card(app: &mut App, ui: &mut Ui, entry: &VoiceCatalogEntry, versions: &[VoiceCatalogEntry]) {
+    let key = ResourceKey::Voice(entry.database_id.clone(), entry.revision);
+    let current = app.voice_selection().as_ref() == Some(&entry.selection());
+    let loaded = !matches!(app.synthesis.voice_state(&entry.selection()), crate::synthesis::runtime::VoiceState::Unloaded);
+    let loadable = entry.availability.is_loadable();
+    product(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new(entry.localized_display_name()).strong().color(INK));
+                ui.weak(format!("{} · {}", entry.localized_vendor(), crate::ui::voice_library::family_name(entry)));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(crate::lformat!("Version {}", entry.revision));
+                    if current { ui.colored_label(ACCENT, crate::i18n::t("Current Track")); }
+                    else if loaded { ui.colored_label(ACCENT, crate::i18n::t("Loaded")); }
+                    else if !loadable { ui.colored_label(Color32::LIGHT_RED, crate::i18n::t("Unavailable")); }
+                });
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let mut selected = entry.selection();
+                crate::ui::theme::dropdown("unified-voice-version").selected_text(format!("v{}", selected.revision)).show_ui(ui, |ui| {
+                    for version in versions {
+                        if ui.selectable_value(&mut selected, version.selection(), format!("v{}", version.revision)).clicked() {
+                            app.resources.selected_voice_versions.insert(entry.product_key(), selected.clone());
+                        }
+                    }
+                });
+                if ui.button(crate::i18n::t("Load Voice")).clicked() && loadable { app.load_voice_product(selected); }
+            });
+        });
+        ui.horizontal_wrapped(|ui| {
+            if !entry.languages.is_empty() { ui.weak(entry.languages.join(" · ")); }
+            if ui.button(crate::i18n::t("Open Folder")).clicked() { if let Err(error) = crate::platform::open_in_file_manager(&entry.directory) { app.error = Some(error); } }
+            resource_details_button(ui, &mut app.resources.expanded, key.clone());
+            if ui.button(crate::ui::product_removal::Kind::Voice.menu_label()).clicked() { crate::ui::voice_library::request_removal(app, ui.ctx(), entry); }
+        });
+        if app.resources.expanded.as_ref() == Some(&key) { ui.separator(); crate::ui::voice_library::show_details(app, ui, entry); }
+    });
+}
+
+fn instrument_card(app: &mut App, ui: &mut Ui, entry: &InstrumentEntry, versions: &[InstrumentEntry]) {
+    let key = ResourceKey::Instrument(entry.selection.database_id.clone(), entry.selection.revision);
+    let current = crate::ui::instruments::current(app).is_some_and(|current| current.selection == entry.selection);
+    let loadable = entry.auxiliary.is_some();
+    product(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new(crate::i18n::t(&entry.name)).strong().color(INK));
+                ui.weak(format!("{} · {}", entry.vendor, crate::i18n::t("Instrument")));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(crate::lformat!("Version {}", entry.selection.revision));
+                    if current { ui.colored_label(ACCENT, crate::i18n::t("Current Track")); }
+                    else if !loadable { ui.colored_label(Color32::LIGHT_RED, crate::i18n::t("Failed to load")); }
+                });
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let mut revision = entry.selection.revision;
+                crate::ui::theme::dropdown("unified-instrument-version").selected_text(format!("v{}", revision)).show_ui(ui, |ui| {
+                    for version in versions {
+                        if ui.selectable_value(&mut revision, version.selection.revision, format!("v{}", version.selection.revision)).clicked() {
+                            app.resources.selected_instrument_versions.insert(entry.selection.database_id.clone(), revision);
+                        }
+                    }
+                });
+                if ui.button(crate::i18n::t("Load Instrument")).clicked() && loadable {
+                    app.commit_lyric();
+                    if let Err(error) = app.editor.load_instrument_product(entry) { app.error = Some(error); }
+                }
+            });
+        });
+        ui.horizontal_wrapped(|ui| {
+            if let Some(room) = &entry.room { ui.weak(crate::i18n::t(room)); }
+            if ui.button(crate::i18n::t("Open Folder")).clicked() { if let Err(error) = crate::platform::open_in_file_manager(&entry.main) { app.error = Some(error); } }
+            resource_details_button(ui, &mut app.resources.expanded, key.clone());
+            if ui.button(crate::ui::product_removal::Kind::Instrument.menu_label()).clicked() { crate::ui::instruments::request_removal(app, ui.ctx(), entry); }
+        });
+        if app.resources.expanded.as_ref() == Some(&key) {
+            ui.separator();
+            ui.label(crate::i18n::t("Instrument Resources"));
+            ui.weak(entry.main.display().to_string());
+            if let Some(auxiliary) = &entry.auxiliary { ui.weak(auxiliary.display().to_string()); }
+            if let Some([low, high]) = entry.pitch_range { ui.weak(format!("MIDI {low}–{high}")); }
+            crate::ui::instruments::show_settings_version(app, ui, entry);
+            if !loadable { error_label(ui, app.synthesis.library.settings.instruments.unavailable_reason()); }
+        }
+    });
 }

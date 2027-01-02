@@ -92,7 +92,7 @@ pub(super) fn menu(
     });
 }
 
-fn request_removal(app: &App, ctx: &Context, entry: &VoiceCatalogEntry) {
+pub(crate) fn request_removal(app: &App, ctx: &Context, entry: &VoiceCatalogEntry) {
     let Some(catalog) = app.synthesis.library.catalog() else {
         return;
     };

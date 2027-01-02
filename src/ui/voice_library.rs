@@ -33,6 +33,7 @@ use crate::{
 use eframe::egui::*;
 
 pub use management::content as manager_content;
+pub(crate) use management::{request_removal, show_details};
 pub use panel::show;
 pub use paths::{add_source, choose_phoneme_data};
 pub(crate) use dictionaries::choice as phoneme_choice;

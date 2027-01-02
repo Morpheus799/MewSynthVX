@@ -1,4 +1,5 @@
 mod actions;
+pub(crate) use actions::request_removal;
 use super::{
     super::{artwork, family_name, language_name},
     ACCENT, INK, State, catalog, details,

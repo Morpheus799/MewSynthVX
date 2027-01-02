@@ -15,6 +15,7 @@ pub(crate) struct ResourceManagerState {
     pub open: bool,
     pub scope: ResourceScope,
     pub query: String,
+    pub loadable_only: bool,
     pub selected_voice_versions: BTreeMap<VoiceProductKey, crate::synthesis::settings::VoiceSelection>,
     pub selected_instrument_versions: BTreeMap<String, VoiceRevision>,
     pub expanded: Option<ResourceKey>,
