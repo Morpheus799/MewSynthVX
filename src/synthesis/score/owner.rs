@@ -47,7 +47,12 @@ fn prepare_owner_with_features(
         super::sv1::inherit_note_defaults(&mut clean);
     }
     for note in &mut clean.notes {
-        if note.attributes.get("muted").and_then(serde_json::Value::as_bool) == Some(true) {
+        if note
+            .attributes
+            .get("muted")
+            .and_then(serde_json::Value::as_bool)
+            == Some(true)
+        {
             continue;
         }
         if let Err(error) = options::validate_note(note, family) {
@@ -65,22 +70,45 @@ fn prepare_owner_with_features(
             }
         }
     }
-    clean.automation.retain(|key,_|!key.starts_with("dds")&&!key.starts_with("vocalModeComponent_")&&!key.starts_with("voiceBlend_")&&!matches!(key.as_str(),"growl_frequency"|"growl_amplitude"));
+    clean.automation.retain(|key, _| {
+        !key.starts_with("dds")
+            && !key.starts_with("vocalModeComponent_")
+            && !key.starts_with("voiceBlend_")
+            && !matches!(key.as_str(), "growl_frequency" | "growl_amplitude")
+    });
     let (minimum_style, maximum_style) = input.experiments.settings.style_range();
-    for options in [&mut clean.voice.instance_options,&mut clean.voice.track_default_options] {
-        if let Some(voice)=options.get_mut("voice").and_then(serde_json::Value::as_object_mut) {
+    for options in [
+        &mut clean.voice.instance_options,
+        &mut clean.voice.track_default_options,
+    ] {
+        if let Some(voice) = options
+            .get_mut("voice")
+            .and_then(serde_json::Value::as_object_mut)
+        {
             if !matches!(family, VoiceFamily::Sv1 | VoiceFamily::Sv2)
-                && !input.experiments.settings.active(input.experiments.settings.dds_controls) {
-                    for spec in crate::synthesis::parameters::VOICE_CONTROLS {if voice.contains_key(spec.key) {voice.insert(spec.key.into(),serde_json::json!(0.0));}}
+                && !input
+                    .experiments
+                    .settings
+                    .active(input.experiments.settings.dds_controls)
+            {
+                for spec in crate::synthesis::parameters::VOICE_CONTROLS {
+                    if voice.contains_key(spec.key) {
+                        voice.insert(spec.key.into(), serde_json::json!(0.0));
+                    }
                 }
-            if let Some(modes) = voice.get_mut("vocalModeParams").and_then(serde_json::Value::as_object_mut) {
+            }
+            if let Some(modes) = voice
+                .get_mut("vocalModeParams")
+                .and_then(serde_json::Value::as_object_mut)
+            {
                 for mode in modes.values_mut() {
                     if let Some(value) = mode.as_f64() {
                         *mode = serde_json::json!(value.clamp(minimum_style, maximum_style));
                     } else if let Some(components) = mode.as_object_mut() {
                         for component in components.values_mut() {
                             if let Some(value) = component.as_f64() {
-                                *component = serde_json::json!(value.clamp(minimum_style, maximum_style));
+                                *component =
+                                    serde_json::json!(value.clamp(minimum_style, maximum_style));
                             }
                         }
                     }
@@ -91,12 +119,12 @@ fn prepare_owner_with_features(
     let sv1_f0_vibmod = sv1_features.is_none_or(|features| features.f0_vibmod);
     let mut phrase = ExplicitScore::from_validated_notes(&clean, lexicon, duration_tree, family)?
         .prepare_with_controls(
-            duration_tree,
-            family,
-            lexicon.default_language_key(),
-            sv1_f0_vibmod,
-            input.experiments.settings.style_coefficient_range(),
-        )?;
+        duration_tree,
+        family,
+        lexicon.default_language_key(),
+        sv1_f0_vibmod,
+        input.experiments.settings.style_coefficient_range(),
+    )?;
     phrase.note_errors.extend(errors);
     if let Some(features) = sv1_features {
         phrase.sv1_features = features.clone();
@@ -106,21 +134,38 @@ fn prepare_owner_with_features(
     if family == VoiceFamily::Sv1 {
         phrase.sv1_controls = Some(super::sv1::Sv1Controls::new(input, &phrase)?);
     }
-    if input.experiments.settings.active(input.experiments.settings.component_curves) {
-        clean.automation=input.automation.clone();
-        clean.automation.retain(|key,_|!key.starts_with("dds")&&!key.starts_with("voiceBlend_")&&!matches!(key.as_str(),"growl_frequency"|"growl_amplitude"));
+    if input
+        .experiments
+        .settings
+        .active(input.experiments.settings.component_curves)
+    {
+        clean.automation = input.automation.clone();
+        clean.automation.retain(|key, _| {
+            !key.starts_with("dds")
+                && !key.starts_with("voiceBlend_")
+                && !matches!(key.as_str(), "growl_frequency" | "growl_amplitude")
+        });
     }
-    if input.experiments.settings.active(input.experiments.settings.growl) {
-        super::PreparedAutomation::add_growl(input,&mut clean.automation)?;
+    if input
+        .experiments
+        .settings
+        .active(input.experiments.settings.growl)
+    {
+        super::PreparedAutomation::add_growl(input, &mut clean.automation)?;
     }
     phrase.automation = super::PreparedAutomation::new(&clean);
     phrase.performance_controls = super::PreparedPerformanceControls::new(&clean)?;
-    phrase.voice_parameters=crate::synthesis::parameters::VoiceParameters::from_input(&clean.voice)?;
-    phrase.experimental_dds_expression=family==VoiceFamily::Sv1
-        || (family!=VoiceFamily::Sv2 && input.experiments.settings.active(input.experiments.settings.dds_controls));
+    phrase.voice_parameters =
+        crate::synthesis::parameters::VoiceParameters::from_input(&clean.voice)?;
+    phrase.experimental_dds_expression = family == VoiceFamily::Sv1
+        || (family != VoiceFamily::Sv2
+            && input
+                .experiments
+                .settings
+                .active(input.experiments.settings.dds_controls));
 
     super::vietnamese::quiet_breaths(&mut phrase);
-    phrase.unison=crate::synthesis::unison::UnisonSettings::from_input(&clean.voice)?;
+    phrase.unison = crate::synthesis::unison::UnisonSettings::from_input(&clean.voice)?;
     Ok(phrase)
 }
 
@@ -131,8 +176,8 @@ impl ExplicitScore {
         duration_tree: &PreparedTree,
         family: VoiceFamily,
     ) -> Result<Self> {
-        let local_errors=crate::synthesis::plan::note_issues::for_input(input);
-        let mut clean=crate::synthesis::plan::note_issues::muted(input,&local_errors);
+        let local_errors = crate::synthesis::plan::note_issues::for_input(input);
+        let mut clean = crate::synthesis::plan::note_issues::muted(input, &local_errors);
         super::render_input::for_voice(&mut clean, family);
         for note in &mut clean.notes {
             if !options::muted(&note.attributes)? {
@@ -151,14 +196,19 @@ impl ExplicitScore {
         options::validate_owner(input, family)?;
         validate_tempo(&input.tempo)?;
         let language = lexicon.language(input)?;
-        let transpose=crate::synthesis::parameters::transpose(&input.voice)?;
+        let transpose = crate::synthesis::parameters::transpose(&input.voice)?;
         let mut sources = Vec::new();
-        let mut barriers=Vec::new();
+        let mut barriers = Vec::new();
         for note in &input.notes {
             if options::muted(&note.attributes)? {
-                if let Some(begin)=note.onset.0.checked_add(input.content_offset.0)
-                    && let Some(end)=begin.checked_add(note.duration) && end>begin {
-                    barriers.push((seconds_at(&input.tempo,GlobalBlick(begin))?,seconds_at(&input.tempo,GlobalBlick(end))?));
+                if let Some(begin) = note.onset.0.checked_add(input.content_offset.0)
+                    && let Some(end) = begin.checked_add(note.duration)
+                    && end > begin
+                {
+                    barriers.push((
+                        seconds_at(&input.tempo, GlobalBlick(begin))?,
+                        seconds_at(&input.tempo, GlobalBlick(end))?,
+                    ));
                 }
                 continue;
             }
@@ -179,7 +229,7 @@ impl ExplicitScore {
             sources.push((begin, end, note));
         }
         sources.sort_by_key(|(begin, _, note)| (*begin, note.id));
-        let barriers=super::gaps::merge_barriers(barriers);
+        let barriers = super::gaps::merge_barriers(barriers);
         if sources.windows(2).any(|pair| pair[0].1 > pair[1].0) {
             return Err(VoiceError::new(
                 "Overlapping notes within one synthesis owner are not supported",
@@ -194,7 +244,10 @@ impl ExplicitScore {
             let (begin_time, end_time) = if cumulative_clock {
                 (begin_seconds, end_seconds)
             } else {
-                (quantized_seconds(begin_seconds)?, quantized_seconds(end_seconds)?)
+                (
+                    quantized_seconds(begin_seconds)?,
+                    quantized_seconds(end_seconds)?,
+                )
             };
             // A note with no model frames must not consume a syllable or shift later notes.
             if !cumulative_clock && begin_time == end_time {
@@ -210,7 +263,13 @@ impl ExplicitScore {
             timed_notes.push((begin_seconds, end_seconds, begin_time, end_time));
         }
         let pronunciations = super::pronunciation::resolve_owner(
-            &notes, language, input, lexicon, duration_tree, family)?;
+            &notes,
+            language,
+            input,
+            lexicon,
+            duration_tree,
+            family,
+        )?;
         let (publication_begin, publication_end) = input.publication_bounds();
         let visible_begin_seconds = seconds_at(&input.tempo, publication_begin)?;
         let visible_end_seconds = publication_end
@@ -219,7 +278,10 @@ impl ExplicitScore {
         let (start_seconds, initial_time) = match timed_notes.first() {
             Some(&(start, _, time, _)) => (start, time),
             None if cumulative_clock => (visible_begin_seconds, visible_begin_seconds),
-            None => (visible_begin_seconds, quantized_seconds(visible_begin_seconds)?),
+            None => (
+                visible_begin_seconds,
+                quantized_seconds(visible_begin_seconds)?,
+            ),
         };
         let mut score = Self {
             vocal_modes: crate::synthesis::vocal_modes::from_owner(input, family)?,
@@ -231,8 +293,20 @@ impl ExplicitScore {
         let mut previous_time = initial_time;
         let mut previous_end_seconds = start_seconds;
         let mut previous_pitch = 60.0;
-        for ((note, timing), pronunciation) in notes.into_iter().zip(timed_notes).zip(pronunciations) {
-            let super::pronunciation::ResolvedNote { language: note_language, placeholder_language, syllables, vietnamese, kind, error, xsampa, dictionary_fallback,.. } = pronunciation;
+        for ((note, timing), pronunciation) in
+            notes.into_iter().zip(timed_notes).zip(pronunciations)
+        {
+            let super::pronunciation::ResolvedNote {
+                language: note_language,
+                placeholder_language,
+                syllables,
+                vietnamese,
+                kind,
+                error,
+                xsampa,
+                dictionary_fallback,
+                ..
+            } = pronunciation;
             let (begin_seconds, end_seconds, begin_time, end_time) = timing;
             let duration_seconds = end_time - begin_time;
             let gap_seconds = begin_time - previous_time;
@@ -242,21 +316,31 @@ impl ExplicitScore {
                 .filter(|pitch| (0..=127).contains(pitch))
                 .ok_or_else(|| {
                     VoiceError::new(format!("Note {} pitch is outside MIDI range", note.id))
-                })? as f32 + transpose + note.extensions.get("detune").and_then(serde_json::Value::as_f64).unwrap_or(0.0) as f32/100.0;
+                })? as f32
+                + transpose
+                + note
+                    .extensions
+                    .get("detune")
+                    .and_then(serde_json::Value::as_f64)
+                    .unwrap_or(0.0) as f32
+                    / 100.0;
             if !pitch.is_finite() || !(0.0..=127.0).contains(&pitch) {
-                return Err(VoiceError::new(format!("Note {} transposed pitch is outside MIDI range",note.id)));
+                return Err(VoiceError::new(format!(
+                    "Note {} transposed pitch is outside MIDI range",
+                    note.id
+                )));
             }
-            let performance = crate::model::NotePerformance::from_parts(
-                &note.musical_type,
-                &note.attributes,
-            ).map_err(VoiceError::new)?;
+            let performance =
+                crate::model::NotePerformance::from_parts(&note.musical_type, &note.attributes)
+                    .map_err(VoiceError::new)?;
             let blank = note.lyrics.trim().is_empty() && note.phonemes.trim().is_empty();
-            let absorbed=family==VoiceFamily::Sv2 && kind!=2 && !blank
-                && !matches!(note.lyrics.trim(),"-"|"ー")
-                && !super::gaps::blocked(&barriers,previous_end_seconds,begin_seconds)
-                && super::gaps::absorb(&mut score.notes,gap_seconds);
+            let absorbed = family == VoiceFamily::Sv2
+                && kind != 2
+                && !blank
+                && !matches!(note.lyrics.trim(), "-" | "ー")
+                && !super::gaps::blocked(&barriers, previous_end_seconds, begin_seconds)
+                && super::gaps::absorb(&mut score.notes, gap_seconds);
             if gap_seconds > 0.0 && !absorbed {
-
                 score.notes.push(ScoreNote {
                     gap_core: None,
                     written_duration_seconds: None,
@@ -267,18 +351,27 @@ impl ExplicitScore {
                     retake_seeds: Default::default(),
 
                     performance: crate::model::NotePerformance {
-                        mode: if family == VoiceFamily::Sv2 {performance.mode} else {Default::default()},
+                        mode: if family == VoiceFamily::Sv2 {
+                            performance.mode
+                        } else {
+                            Default::default()
+                        },
                         choir_pitch: performance.choir_pitch,
                         ..Default::default()
                     },
                     duration_seconds: gap_seconds,
 
-                    pitch: if family != VoiceFamily::Sv1 {pitch} else {previous_pitch},
+                    pitch: if family != VoiceFamily::Sv1 {
+                        pitch
+                    } else {
+                        previous_pitch
+                    },
                     phones: vec![ScorePhone {
+                        model_bound: false,
                         dictionary: None,
-                        separator:false,
-                        vocoder_token:None,
-                        xsampa:false,
+                        separator: false,
+                        vocoder_token: None,
+                        xsampa: false,
                         language: language.model_language().id().to_owned(),
                         token: "sil".to_owned(),
                         display_token: None,
@@ -300,8 +393,17 @@ impl ExplicitScore {
                     breathed_p: false,
                 });
             }
-            let mut syllables = super::model_phones::materialize(syllables, note_language, lexicon, duration_tree, xsampa,
-                note.attributes.get("evenSyllableDuration").and_then(serde_json::Value::as_bool) != Some(false))?;
+            let mut syllables = super::model_phones::materialize(
+                syllables,
+                note_language,
+                lexicon,
+                duration_tree,
+                xsampa,
+                note.attributes
+                    .get("evenSyllableDuration")
+                    .and_then(serde_json::Value::as_bool)
+                    != Some(false),
+            )?;
             if placeholder_language.is_some() {
                 for phone in syllables.iter_mut().flatten() {
                     phone.language = lexicon.default_language_key().to_owned();
@@ -314,19 +416,27 @@ impl ExplicitScore {
             }
             for (part_index, mut tokens) in syllables.into_iter().enumerate() {
                 let metadata = vietnamese.get(part_index).copied().flatten();
-                if absorbed && part_index==0 {
-                    let separator=super::gaps::separator(&tokens[0].language);
-                    tokens.insert(0,separator);
+                if absorbed && part_index == 0 {
+                    let separator = super::gaps::separator(&tokens[0].language);
+                    tokens.insert(0, separator);
                 }
                 score.notes.push(ScoreNote {
                     gap_core: None,
                     written_duration_seconds: (family == VoiceFamily::Sv2)
                         .then_some(end_seconds - begin_seconds),
-                    leading_gap_seconds: if absorbed && part_index==0 {gap_seconds}else{0.0},
+                    leading_gap_seconds: if absorbed && part_index == 0 {
+                        gap_seconds
+                    } else {
+                        0.0
+                    },
                     source_note_id: Some(note.id),
                     dictionary_fallback: dictionary_fallback && error.is_none(),
                     note_error: error.clone(),
-                    retake_seeds: Some(super::retakes::note_seeds(note, &input.voice.instance_options, family)?),
+                    retake_seeds: Some(super::retakes::note_seeds(
+                        note,
+                        &input.voice.instance_options,
+                        family,
+                    )?),
                     performance,
                     duration_seconds,
                     pitch,
@@ -352,24 +462,41 @@ impl ExplicitScore {
                         .map(str::to_owned),
                     parts,
                     part_index: part_index as u32,
-                    tone: super::vietnamese::sung_tone(metadata, note_language, kind, input, family),
-                    short_vowel: super::vietnamese::short_vowel(note, note_language, kind, metadata),
-                    kh_onset: note_language == crate::model::Language::Vietnamese && kind == 0
+                    tone: super::vietnamese::sung_tone(
+                        metadata,
+                        note_language,
+                        kind,
+                        input,
+                        family,
+                    ),
+                    short_vowel: super::vietnamese::short_vowel(
+                        note,
+                        note_language,
+                        kind,
+                        metadata,
+                    ),
+                    kh_onset: note_language == crate::model::Language::Vietnamese
+                        && kind == 0
                         && note.phonemes.trim().is_empty()
                         && metadata.is_some_and(|syllable| syllable.kh_onset),
-                    stop_release: note_language == crate::model::Language::Vietnamese && kind == 0
+                    stop_release: note_language == crate::model::Language::Vietnamese
+                        && kind == 0
                         && note.phonemes.trim().is_empty()
                         && metadata.is_some_and(|syllable| syllable.stop_release),
-                    glottal_onset: note_language == crate::model::Language::Vietnamese && kind == 0
+                    glottal_onset: note_language == crate::model::Language::Vietnamese
+                        && kind == 0
                         && note.phonemes.trim().is_empty()
                         && metadata.is_some_and(|syllable| syllable.glottal_onset),
-                    v_onset: note_language == crate::model::Language::Vietnamese && kind == 0
+                    v_onset: note_language == crate::model::Language::Vietnamese
+                        && kind == 0
                         && note.phonemes.trim().is_empty()
                         && metadata.is_some_and(|syllable| syllable.v_onset),
-                    rounded_medial: note_language == crate::model::Language::Vietnamese && kind == 0
+                    rounded_medial: note_language == crate::model::Language::Vietnamese
+                        && kind == 0
                         && note.phonemes.trim().is_empty()
                         && metadata.is_some_and(|syllable| syllable.rounded_medial),
-                    breathed_p: note_language == crate::model::Language::Vietnamese && kind == 0
+                    breathed_p: note_language == crate::model::Language::Vietnamese
+                        && kind == 0
                         && note.phonemes.trim().is_empty()
                         && metadata.is_some_and(|syllable| syllable.breathed_p),
                 });
@@ -383,7 +510,7 @@ impl ExplicitScore {
         if family == VoiceFamily::Sv2 && score.notes.iter().any(|n| n.leading_gap_seconds > 0.0) {
             super::gaps::mark_cores(&mut score.notes, lexicon);
         }
-        lexicon.convert_score(&mut score.notes,duration_tree)?;
+        lexicon.convert_score(&mut score.notes, duration_tree)?;
         Ok(score)
     }
 }

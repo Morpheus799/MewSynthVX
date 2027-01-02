@@ -37,9 +37,9 @@ fn short_gap(seconds: f64) -> bool {
 // can have a different class, particularly for codas and glides.
 pub(super) fn mark_cores(notes: &mut [ScoreNote], lexicon: &super::LyricFrontend) {
     use crate::model::Language;
-    for word in notes.chunk_by_mut(|a, b| {
-        a.source_note_id.is_some() && a.source_note_id == b.source_note_id
-    }) {
+    for word in notes
+        .chunk_by_mut(|a, b| a.source_note_id.is_some() && a.source_note_id == b.source_note_id)
+    {
         if word[0].kind != 0 {
             continue;
         }
@@ -89,6 +89,7 @@ pub(super) fn absorb(notes: &mut [ScoreNote], seconds: f64) -> bool {
 
 pub(super) fn separator(language: &str) -> ScorePhone {
     ScorePhone {
+        model_bound: false,
         dictionary: None,
         separator: true,
         xsampa: false,
